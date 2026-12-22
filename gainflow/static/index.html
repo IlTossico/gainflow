@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Settings · Gainflow</title>
+  <link rel="stylesheet" href="/static/tabler.min.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <script defer src="/static/settings.js"></script>
+</head>
+<body>
+  <main class="container py-5">
+    <header class="d-flex align-items-center justify-content-between mb-4">
+      <strong class="fs-2">Gainflow</strong>
+      <span class="font-monospace" id="engine">Checking engine…</span>
+    </header>
+    <h1>Settings</h1>
+    <form class="card card-body">
+      <label class="form-label" for="theme">Theme</label>
+      <select class="form-select" id="theme" disabled>
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
+      </select>
+      <div class="d-flex align-items-center gap-3 mt-4">
+        <button class="btn btn-primary" disabled>Save settings</button>
+        <span role="status"></span>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

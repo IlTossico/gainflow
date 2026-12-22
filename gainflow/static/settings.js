@@ -1,0 +1,40 @@
+const form = document.querySelector("form");
+const theme = document.querySelector("#theme");
+const button = form.querySelector("button");
+const message = form.querySelector("[role=status]");
+const engine = document.querySelector("#engine");
+
+async function settings(options) {
+  const response = await fetch("/api/settings", options);
+  if (!response.ok) throw new Error(response.statusText);
+  return response.json();
+}
+
+settings().then(data => {
+  engine.textContent = data.engine;
+  theme.value = document.documentElement.dataset.bsTheme = data.theme;
+  button.disabled = theme.disabled = false;
+}).catch(() => {
+  engine.textContent = "Status unavailable";
+  message.textContent = "Could not load settings. Reload to retry.";
+});
+
+theme.onchange = () => { message.textContent = ""; };
+form.onsubmit = async event => {
+  event.preventDefault();
+  button.disabled = theme.disabled = true;
+  message.textContent = "Saving…";
+  try {
+    const saved = await settings({
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({theme: theme.value})
+    });
+    document.documentElement.dataset.bsTheme = saved.theme;
+    message.textContent = "Settings saved.";
+  } catch {
+    message.textContent = "Save failed. Try again.";
+  } finally {
+    button.disabled = theme.disabled = false;
+  }
+};

@@ -1,0 +1,23 @@
+services:
+  gainflow:
+    build: .
+    user: "${GAINFLOW_USER:-10001:10001}"
+    ports:
+      - "${GAINFLOW_PORT:-8472}:8472"
+    volumes:
+      - type: bind
+        source: "${MUSIC_DIR:?Set MUSIC_DIR to an existing absolute directory}"
+        target: /music
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${CONFIG_DIR:-/mnt/user/appdata/gainflow}"
+        target: /config
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /etc/localtime
+        target: /etc/localtime
+        read_only: true
+        bind:
+          create_host_path: false

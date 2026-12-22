@@ -1,0 +1,19 @@
+# Gainflow
+### Communication
+- Reply directly in Italian; ordinarily 50–150 words when sufficient. Avoid generic introductions, repeated summaries, obvious explanations and unsolicited proposals. Communicate only meaningful progress, blockers and decisions. Plans/audits distinguish required and optional actions, findings and open decisions. Use tables only when helpful.
+- At completion report actual changes, relevant checks performed and outstanding risks/limitations. Do not claim full verification from partial local checks. Distinguish facts, assumptions and pending checks. Keep technical analysis and evidence complete despite concise communication. For saved plans/audits report path and key findings, not the whole document.
+
+### Documentation
+- README is the project overview, installation, limitations and future possibilities. After initial creation, do not modify it without explicit request; preserve structure and unrelated content. Update CHANGELOG for releases, not routine development noise. Document only information useful for maintenance or decisions; avoid duplicate documents and routine verification logs. Date retained audits/plans.
+
+- **Gainflow specification and tracker:** read `gainflow-codex-complete.md` before implementing, resuming, verifying or changing a requirement. Follow its execution contract, ticket dependencies (§15) and checkpoint procedure (§16); persist progress in the same file automatically.
+
+### Project changes
+- Prefer the simplest solution that meets the request. No unrelated refactoring, layout/text/behavior changes, speculative abstractions or features. Report unrelated problems separately. No commit, push, deploy or publication without permission. Work directly in local source with standard Codex tools, not automatic site generation tools.
+- Use temporary directories with cleanup even on error. Do not leave unused builds, screenshots, browser profiles or copies. Keep reusable dependencies separately.
+- No automated browser tests, test dependency installation or new verification scripts without approval. No automated tests for cosmetic/text/simple config changes. Perform only necessary syntax/build and targeted functional checks; ordinary visual/functional review is manual by owner. For tag writes, rollback, migrations and data integrity, use disposable synthetic or copied fixtures, never the owner's actual library; obtain approval for new test scripts or additional tooling. Do not skip essential safety verification or claim untested functionality works.
+
+### Existing solutions and architecture
+- Before implementing features or replacing components, check existing project code, native framework capabilities and maintained open-source libraries. Prefer existing solutions when they reduce complexity; do not reject useful dependencies merely to minimize count. Assess compatibility, license, maintenance, security, performance and asset weight. Prefer local/self-hosted solutions. Before structural changes or new dependencies, present viable alternatives, recommendation and limitations, then await approval. Reuse existing styles/components/logic. Keep research proportional.
+- Single Docker container, FastAPI/SQLite and vanilla frontend with approved targeted libraries. No external runtime services, no CDN, no unnecessary framework. Preserve responsive accessible UI, stable layout, local icons/fonts and restrained styling. No decorative animations without request.
+- Music integrity is the highest priority: only approved ReplayGain tag operations, no audio rewriting, file deletion/moving/renaming, unrelated metadata or artwork changes. Confine operations to configured root, preserve rollback records and persistent state, guard against external changes, report partial failures. Never run real library mutations without explicit owner authorization. Verify rsgain and format-specific capabilities rather than guessing.

@@ -1,0 +1,9 @@
+html[data-bs-theme="dark"] {
+  --tblr-body-bg: #101015;
+  --tblr-border-color: #363641;
+}
+main.container { max-width: 40rem; }
+header strong { color: #7242c7; }
+[data-bs-theme="dark"] header strong { color: #bf9aff; }
+.btn-primary { background: #6337b6; border-color: #6337b6; color: white; }
+.btn-primary:hover { background: #522d98; }

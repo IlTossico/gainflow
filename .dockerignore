@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!requirements.txt
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!gainflow/
+!gainflow/**
+**/__pycache__/
+**/*.pyc
