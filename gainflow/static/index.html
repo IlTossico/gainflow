@@ -9,16 +9,18 @@
   <link rel="stylesheet" href="/static/app.css">
   <script defer src="/static/settings.js"></script>
   <script defer src="/static/profiles.js"></script>
+  <script defer src="/static/tags.js"></script>
   <script defer src="/static/library.js"></script>
 </head>
 <body>
   <main class="container-xl py-4">
     <header class="d-flex align-items-center justify-content-between mb-4">
       <strong class="fs-2">Gainflow</strong>
-      <nav class="d-flex gap-3" aria-label="Main">
+      <nav class="d-flex flex-wrap gap-3" aria-label="Main">
         <a href="#dashboard">Dashboard</a>
         <a href="#library">Library</a>
         <a href="#profiles">Profiles</a>
+        <a href="#history">History</a>
         <a href="#settings">Settings</a>
       </nav>
       <span class="font-monospace" id="engine">Checking engine…</span>
@@ -63,14 +65,15 @@
             </div>
             <p class="font-monospace" id="profile-summary"></p>
             <p>Track gain adjusts each song independently. Album gain preserves relative loudness across a complete release.</p>
-            <p>Read-only analysis includes related discs when needed. No tags or audio are changed.</p>
+            <p>Scan and preview are read-only. Analyze and Apply also updates eligible tags in the selected folders after confirmation.</p>
             <p>Scan reuses unchanged measurements. Full scan measures the selection again.</p>
             <div class="d-flex flex-wrap gap-2">
               <button type="button" class="btn btn-primary" id="analyze" disabled>Scan</button>
               <button type="button" class="btn" id="full" disabled>Full scan</button>
               <button type="button" class="btn" id="preview" disabled>Preview tags</button>
+              <button type="button" class="btn" id="combined" disabled>Analyze and Apply</button>
             </div>
-            <small class="mt-2">Preview uses saved measurements for the checked folders, or each saved scan selection if none are checked.</small>
+            <small class="mt-2">Preview uses checked tracks first, then checked folders, otherwise the saved scan selections. Analyze and Apply uses folders only.</small>
           </div>
         </div>
       </div>
@@ -81,13 +84,27 @@
       </div>
       <p>Freshness is checked when scanned. Stale values are for reference only. Peaks are linear. Gains are in dB.</p>
       <p id="preview-status" role="status"></p>
+      <div class="d-flex gap-2 flex-wrap align-items-center mb-2">
+        <button id="select-results" class="btn btn-sm">Select filtered</button>
+        <button id="clear-results" class="btn btn-sm">Deselect all</button>
+        <span id="selection-count"></span>
+        <button id="apply" class="btn btn-sm" disabled>Apply selected</button>
+        <button id="remove" class="btn btn-sm" disabled>Remove selected tags</button>
+      </div>
+      <p>Saved actions use checked tracks, including hidden selections, and the profile’s gain modes and formats. Select all album members for album changes. Back up your music first. Rollback cannot replace backups.</p>
+      <p>Writing requires padded FLAC comments or existing padded ID3v2.3/2.4 in MP2, MP3, WAV or AIFF. Other layouts are read-only.</p>
       <div class="card table-responsive" tabindex="0" aria-label="Analysis results">
         <table class="table table-vcenter mb-0">
-          <thead><tr><th>Path / metadata</th><th>Status</th><th>Track LUFS</th><th>Peak</th>
+          <thead><tr><th>Select</th><th>Path / metadata</th><th>Status</th><th>Track LUFS</th><th>Peak</th>
           <th>Track gain</th><th>Album LUFS</th><th>Album peak</th><th>Album gain</th><th>Existing tags</th><th>Tag preview</th></tr></thead>
           <tbody id="results"></tbody>
         </table>
       </div>
+    </section>
+    <section id="history" hidden>
+      <h1>History</h1>
+      <p>Tag operations · Restore the newest outstanding change first. Album changes require all affected members. Back up your music separately.</p>
+      <div id="operations" class="d-grid gap-3"></div>
     </section>
     <section id="profiles" hidden>
       <h1>Profiles</h1>

@@ -1,4 +1,4 @@
-"""One server-side Analyze worker. Only complete groups enter the results view."""
+"""One server-side worker shared by analysis and all confirmed tag operations."""
 import json
 import logging
 from threading import Event, Lock, Thread
@@ -7,10 +7,11 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
-from . import catalog, profiles
+from . import catalog, profiles, mutations
 from .analysis import Cancelled, analyze
 from .database import engine
 from .preview import preview, remember_targets
+from .tag_fields import WRITABLE
 
 guard = Lock()
 worker = None
@@ -43,7 +44,7 @@ def status(job=None):
 def results(snapshot=None):
     with engine.connect() as conn:
         rows = conn.execute(text("""
-            SELECT c.job, c.stale, c.album_stale, o.result, j.snapshot
+            SELECT c.job, c.stale, c.album_stale, c.observed, o.result, j.snapshot
             FROM catalog c JOIN outcomes o USING (job, path)
             JOIN jobs j ON j.id=c.job JOIN active_library a ON a.library=j.library
             ORDER BY c.path
@@ -51,6 +52,8 @@ def results(snapshot=None):
     data = []
     for row in rows:
         item = json.loads(row.result)
+        if row.observed:
+            item.update(json.loads(row.observed))
         item.update(job=row.job, stale=bool(row.stale), album_stale=bool(row.album_stale))
         saved = json.loads(row.snapshot)
         if snapshot:
@@ -88,7 +91,7 @@ def save(job, progress, rows=(), removed=()):
                 INSERT INTO catalog (path, job, stale, album_stale)
                 VALUES (:path, :job, :stale, :album_stale)
                 ON CONFLICT(path) DO UPDATE SET job=excluded.job,
-                    stale=excluded.stale, album_stale=excluded.album_stale
+                    stale=excluded.stale, album_stale=excluded.album_stale, observed=NULL
             """), [dict(path=r["path"], job=job, stale=r.get("stale", False),
                        album_stale=r.get("album_stale", False)) for r in rows])
         if removed:
@@ -99,29 +102,46 @@ def save(job, progress, rows=(), removed=()):
 
 def recover():
     last = status()
+    mutations.reconcile(last["library"])
     if last["state"] == "running":
         job = last.pop("id")
         last.pop("library")
         last.pop("generation")
         last.pop("snapshot")
+        events = mutations.history(job)
+        if events:
+            states = [event["state"] for event in events]
+            last.update(processed=len(events), verified=states.count("verified"),
+                        unchanged=states.count("unchanged"), skipped=states.count("skipped"),
+                        error=states.count("error") + states.count("uncertain"))
         last.update(state="interrupted", activity="Server restarted", ended=time(), eta=None)
         save(job, last)
 
 
-def start(paths, full=False, library=None, profile_id=None):
+def options(profile_id, paths, full=False):
+    profile = profiles.get(profile_id)
+    mode = " + ".join(k for k in ("track", "album") if profile[k])
+    return dict(scope=paths, profile=profile.pop("name"), profile_id=profile.pop("id"),
+                peak="Sample", mono="single", ceiling=0, mode=mode, workers=1,
+                engine="rsgain 3.8", build="gainflow-read-1",
+                operation="Analyze", full=full, **profile)
+
+
+def start(paths, full=False, library=None, profile_id=None, plan=None):
     global worker
     with guard:
         if worker and worker.is_alive():
             raise Busy
-        paths = catalog.scope(paths)
-        if library and status()["library"] != library:
+        current = status()
+        if library and current["library"] != library:
             raise Busy
-        profile = profiles.get(profile_id)
-        mode = " + ".join(k for k in ("track", "album") if profile[k])
-        snapshot = dict(scope=paths, profile=profile.pop("name"), profile_id=profile.pop("id"),
-                        peak="Sample", mono="single", ceiling=0, mode=mode, workers=1,
-                        engine="rsgain 3.8", build="gainflow-read-1",
-                        operation="Analyze", full=full, **profile)
+        if plan:
+            if (plan["current"] != current or current["state"] == "running"
+                    or plan["mount"] != catalog.mount_identity()):
+                raise Busy
+            snapshot = plan["snapshot"]
+        else:
+            snapshot = options(profile_id, catalog.scope(paths), full)
         progress = dict(state="running", started=time(), activity="Listing folders",
                         total=None, processed=0, measured=0, reused=0, removed=0,
                         skipped=0, error=0, deferred=0, risk=0, album_risk=0,
@@ -132,7 +152,7 @@ def start(paths, full=False, library=None, profile_id=None):
                 SELECT library, :snapshot, :progress FROM active_library RETURNING id
             """), dict(snapshot=json.dumps(snapshot), progress=json.dumps(progress))).scalar_one()
         stop.clear()
-        worker = Thread(target=run, args=(job, snapshot, progress), name="Analyze")
+        worker = Thread(target=run, args=(job, snapshot, progress, plan), name=snapshot["operation"])
         try:
             worker.start()
         except RuntimeError:
@@ -192,7 +212,84 @@ def keep_previous(row, old):
                    album_stale=not valid or old["album_stale"] or bool(row.get("deferred")))
 
 
-def run(job, snapshot, progress):
+def selected_items(rows, snapshot, paths):
+    preview(rows, snapshot, selection=set(paths))
+    index = {r["path"]: r for r in rows}
+    selected = set(paths)
+    items = []
+    for path in paths:
+        row = index[path]
+        p = row["preview"]
+        changes = {key: t["value"] for key, t in p["proposals"].items() if t["change"] != "same"}
+        note = "; ".join(p["reasons"])
+        if p["needs_scan"]:
+            note = "Scan required"
+        members = row.get("members", [])
+        if snapshot["operation"] == "Remove":
+            changes = {}
+            if "track" in p:
+                note = ""
+                if snapshot["track"]:
+                    changes.update({k: None for k in row["tags"] if k in mutations.TRACK})
+                if snapshot["album"] and row.get("album"):
+                    if (members and selected.issuperset(members) and all(
+                            "track" in index[m]["preview"] and not index[m]["album_stale"]
+                            and index[m].get("members") == members for m in members)):
+                        changes.update({k: None for k in row["tags"] if k in mutations.ALBUM})
+                    else:
+                        note = "Album removal deferred: select a complete current album"
+        item = dict(path=path, changes=changes, tags=row.get("tags", {}),
+                    stamp=[row.get("size"), row.get("mtime_ns")], note=note or "Verified")
+        if not changes:
+            item["skip"] = note or "Already matches"
+        elif catalog.Path(path).suffix.lower() not in WRITABLE:
+            item.update(skip="Read-only format", changes={})
+        items.append(item)
+    by_path = {i["path"]: i for i in items}
+    for item in items:
+        if item["changes"].keys() & mutations.ALBUM:
+            members = index[item["path"]]["members"]
+            for path in members:
+                by_path[path]["members"] = members
+    return items
+
+
+def write_phase(job, plan, progress, missing=None, previous=None):
+    items = plan["items"]
+    progress.update(total=len(items), processed=0, verified=0, unchanged=0, eta=None, phase="tags",
+                    analysis_skipped=progress["skipped"], skipped=0, deferred=0)
+    for item in mutations.preflight(items, stop):
+        if stop.is_set():
+            raise Cancelled
+        if catalog.mount_identity() != plan["mount"]:
+            raise OSError("Mount changed")
+        path = item["path"]
+        progress["activity"] = plan["snapshot"]["operation"] + " · " + path
+        save(job, progress)
+        if "skip" in item:
+            state = item.get("failure") or ("unchanged" if item["skip"] == "Already matches" else "skipped")
+            mutations.record(job, path, state, item["skip"])
+        else:
+            state = mutations.mutate(job, item)
+        item["outcome"] = state
+        if "deferred" in item.get("skip", item.get("note", "")).lower():
+            progress["deferred"] += 1
+        progress[state] += 1
+        progress["processed"] += 1
+        save(job, progress)
+    removed = set()
+    if missing:
+        removed = catalog.confirmed_missing(plan["snapshot"]["scope"], missing, plan["mount"], previous)
+    with guard:
+        if stop.is_set():
+            raise Cancelled
+        warnings = progress["error"] or progress["skipped"] or progress["deferred"]
+        progress.update(state="partial" if warnings else "completed", removed=len(removed),
+                        activity="Tag operation finished", ended=time())
+        save(job, progress, removed=removed)
+
+
+def run(job, snapshot, progress, plan=None):
     paths = snapshot["scope"]
     last_update = 0
 
@@ -204,6 +301,9 @@ def run(job, snapshot, progress):
             last_update = time()
 
     try:
+        if plan and snapshot["operation"] != "Analyze and Apply":
+            write_phase(job, plan, progress)
+            return
         mount = catalog.mount_identity()
         previous = {r["path"]: r for r in results(snapshot)}
         cache = {} if snapshot["full"] else {p: r for p, r in previous.items() if r["compatible"]}
@@ -211,6 +311,7 @@ def run(job, snapshot, progress):
             paths, stop, lambda p: activity("Inspecting /" + p), previous, cache)
         if stop.is_set():
             raise Cancelled
+        mutations.invalidate_history(status()["library"], observed, missing)
         invalidate(previous, *catalog.invalidations(groups, observed, previous, missing))
         groups = list(catalog.for_profile(groups, snapshot))
         progress["total"] = sum(len(group) for group, _ in groups)
@@ -250,6 +351,21 @@ def run(job, snapshot, progress):
             progress["total"] -= len(group) - saved
         if stop.is_set():
             raise Cancelled
+        if plan:
+            # Only paths observed at confirmation, selected by this scan and
+            # still carrying the confirmed fingerprint can enter the writer.
+            rows = results()
+            approved = {i["path"]: i for i in plan["items"]}
+            paths_to_write = [r["path"] for r in rows if r["job"] == job and r["selected"]
+                              and r["path"] in approved and approved[r["path"]]["eligible"]
+                              and approved[r["path"]]["stamp"] == [r.get("size"), r.get("mtime_ns")]
+                              and approved[r["path"]]["tags"] == r.get("tags")]
+            items = selected_items(rows, snapshot, paths_to_write)
+            accepted = set(paths_to_write)
+            items.extend(dict(path=p, skip=approved[p].get("reason") or "Changed or unavailable since confirmation")
+                         for p in approved if p not in accepted)
+            write_phase(job, dict(plan, items=items), progress, missing, previous)
+            return
         removed = catalog.confirmed_missing(paths, missing, mount, previous)
         with guard:
             if stop.is_set():
@@ -267,7 +383,7 @@ def run(job, snapshot, progress):
         progress.update(state="failed", activity="Empty, changed or unavailable music scope; no removals",
                         error=progress["error"] + 1)
     except Exception:
-        logging.exception("Analyze job %s failed", job)
-        progress.update(state="failed", activity="Analysis failed", error=progress["error"] + 1)
+        logging.exception("Job %s failed", job)
+        progress.update(state="failed", activity=snapshot["operation"] + " failed", error=progress["error"] + 1)
     progress.update(ended=time(), eta=None, removed=0)
     save(job, progress)

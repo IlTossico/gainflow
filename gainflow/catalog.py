@@ -52,15 +52,15 @@ def relative(path):
     return "" if str(path) == "." else str(path)
 
 
-def open_track(path):
+def open_track(path, *, writable=False):
     validate(path)
     p = Path(path)
     with directory(relative(p.parent)) as parent:
-        fd = os.open(p.name, FLAGS, dir_fd=parent)
+        fd = os.open(p.name, FLAGS | (os.O_RDWR if writable else 0), dir_fd=parent)
     if not stat.S_ISREG(os.fstat(fd).st_mode):
         os.close(fd)
         raise ValueError("Expected a regular file")
-    return os.fdopen(fd, "rb")
+    return os.fdopen(fd, "r+b" if writable else "rb", buffering=0 if writable else -1)
 
 
 def fingerprint(f):
@@ -306,8 +306,8 @@ def incomplete(group):
     return False
 
 
-def plan(paths, stop, progress, previous, cache):
-    rows = inventory(paths, stop, progress, cache)
+def plan(paths, stop, progress, previous, cache, *, recursive=True):
+    rows = inventory(paths, stop, progress, cache, recursive=recursive)
     selected = set(rows)
     failures = {p for p, r in rows.items() if r.get("reason") == "Incomplete folder listing"}
     unsafe = {p for p, r in rows.items() if r.get("reason") == "Unsafe name or link"}

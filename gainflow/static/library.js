@@ -25,7 +25,7 @@ async function api(url, options) {
 }
 
 function navigate() {
-  const views = ["dashboard", "library", "profiles", "settings"];
+  const views = ["dashboard", "library", "profiles", "history", "settings"];
   const name = views.find(id => location.hash === "#" + id) || "library";
   for (const id of views) byId(id).hidden = id !== name;
   for (const link of document.querySelectorAll("nav a")) {
@@ -35,6 +35,7 @@ function navigate() {
     } else link.removeAttribute("aria-current");
   }
   window.scrollTo(0, 0);
+  if (name === "history") loadHistory();
 }
 window.addEventListener("hashchange", navigate);
 navigate();
@@ -48,6 +49,7 @@ function controls() {
   analyze.disabled = full.disabled = busy || !selected().length || !selectedProfile();
   byId("preview").disabled = busy || !selectedProfile();
   byId("replace").disabled = byId("clear").disabled = busy;
+  tagControls();
 }
 
 function folder(path) {
@@ -181,10 +183,12 @@ function render() {
     for (const text of cells) tr.append(element("td", text));
     tr.children[1].className = row.state === "error" ? "text-danger" :
       row.deferred || row.reason || row.stale || row.album_stale ? "text-warning" : "text-success";
+    tr.prepend(selectionCell(row.path));
     body.append(tr);
   }
   byId("matches").textContent = body.childElementCount + " of " + rows.length;
   byId("results").replaceChildren(body);
+  tagControls();
 }
 byId("filter").oninput = render;
 
@@ -211,15 +215,19 @@ async function refresh(preview = false) {
   const id = ++requestId;
   const profile = selectedProfile();
   const folders = selected();
+  const paths = [...checkedTracks];
   try {
     const data = preview ? await api("preview", {
       method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({profile_id: profile.id, folders})
+      body: JSON.stringify({profile_id: profile.id, folders, paths})
     }) : await api("results");
     if (id !== requestId) return;
-    if (preview && (profile !== selectedProfile() || JSON.stringify(folders) !== JSON.stringify(selected()))) return;
+    if (preview && (profile !== selectedProfile() || JSON.stringify(folders) !== JSON.stringify(selected())
+        || JSON.stringify(paths) !== JSON.stringify([...checkedTracks]))) return;
     previewProfile = preview ? data.profile : null;
     rows = preview ? data.rows : data;
+    const available = new Set(rows.map(r => r.path));
+    for (const path of checkedTracks) if (!available.has(path)) checkedTracks.delete(path);
     dashboard();
     render();
   } catch (error) {
@@ -231,6 +239,7 @@ byId("preview").onclick = () => refresh(true);
 function update(job) {
   const first = !latest.state;
   if (!first && latest.library !== job.library) {
+    checkedTracks.clear();
     byId("folders").replaceChildren(folder(""));
     rows = [];
     render();
@@ -249,10 +258,11 @@ function update(job) {
   } else bar.removeAttribute("value");
   const percent = job.total ? Math.floor(100 * job.processed / job.total) + "% · " : "";
   byId("job").textContent = job.id
-    ? (job.snapshot.full ? "Full scan" : "Scan") + " #" + job.id + " · " + job.state + " · " + percent + job.processed + "/" + (job.total ?? "?")
+    ? (job.snapshot.operation !== "Analyze" ? job.snapshot.operation : job.snapshot.full ? "Full scan" : "Scan") + " #" + job.id + " · " + job.state + " · " + percent + job.processed + "/" + (job.total ?? "?")
     : "Ready to analyze";
   byId("activity").textContent = job.id ? [
     job.snapshot.profile + " · " + job.snapshot.target + " LUFS", job.activity,
+    job.verified != null && job.verified + " verified", job.unchanged != null && job.unchanged + " unchanged",
     job.measured + " measured", (job.reused ?? 0) + " reused",
     job.risk != null && job.risk + " tracks at risk", job.album_risk != null && job.album_risk + " albums at risk",
     job.limited != null && job.limited + " limited",
@@ -261,6 +271,7 @@ function update(job) {
     job.deferred + " deferred", job.eta != null && "ETA " + job.eta + " s"
   ].filter(Boolean).join(" · ") : "";
   if (first || !running) refresh();
+  if (!byId("history").hidden && !running) loadHistory();
 }
 
 async function submit(url, body) {
@@ -309,6 +320,7 @@ cancel.onclick = async () => {
   }
 };
 initProfiles();
+initTagActions();
 const stream = new EventSource("/api/events");
 stream.onmessage = event => {
   byId("connection").textContent = "";

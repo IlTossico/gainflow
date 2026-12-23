@@ -487,7 +487,7 @@ Checkpoint 2026-12-23 — Final disposable runs: exclude job #14 reported one tr
 Checkpoint 2026-12-23 — T04 completed. Final Docker image 3766d8fbd858 on 127.0.0.1:8472. Migration preserved Demo job #3. Five seeded targets and served Profiles form verified, exact -18 and estimated -16 previews on Orbit left #3 unchanged. Rounded TSV cannot establish every new target or unclamped gain. Estimates are marked ≈ and withheld from exact field proposals until an explicit scan. No album scope expansion for tag proposals. No writes. JS syntax and git diff --check passed. Temporary FFmpeg, copies and test containers removed. Browser interaction remains manual. Schedule references do not exist yet; T06 must use restrictive foreign keys for enabled and disabled automations and exercise deletion conflicts. Stop before T05.
 
 ### T05 — Safe apply, remove and restore
-Blocked by: T04. Status: Pending.
+Blocked by: T04. Status: Completed.
 Stories: US05, US09/US11/US14–US15/US17 (write behavior), US18–US21, US27 (write recovery), US30 (restore).
 
 What to build: the owner uses Analyze and Apply as one operation, or applies/removes tags from selected saved results, and restores eligible changes from History. All use one safe Mutagen-backed mutation path and durable records; rsgain remains read-only. This is the highest-risk slice: carry out the following internal milestones in order and checkpoint each, keeping unfinished functionality disabled. The ticket stays T05 until all acceptance criteria are met; do not generate separate tickets or expose an unverified writer.
@@ -495,12 +495,28 @@ What to build: the owner uses Analyze and Apply as one operation, or applies/rem
 Milestones: (a) verified selective apply and pre-write snapshot on disposable fixtures; (b) Analyze and Apply, overwrite/remove and album scope/partial failure behavior; (c) restore, newest-first/history and external-change guards; (d) interrupted-write reconciliation and per-format support checks.
 
 Acceptance:
-- [ ] Applying selected/missing/conflicting tags and the single Analyze and Apply workflow respect profile, clipping and approved folder/track/album write scope, without unnecessary decoding.
-- [ ] Every mutation persists original values/absence and intent before writing, verifies the observed result, updates the own-write fingerprint and reports partial failures or unsupported formats.
-- [ ] Disposable fixtures round-trip exact supported tag values and absence; unrelated metadata, artwork and audio payload integrity verified for enabled write formats. Opus never modified.
-- [ ] Selective apply/remove/restore protects deferred Album Gain fields; whole-group preflight and partial failure handling never claim multi-file atomicity.
-- [ ] Stale results, external file changes, newer outstanding mutations, missing/moved files or a different library identity block unsafe actions; restore order and prior-history protection match §11.
-- [ ] Interrupted write events are reconciled conservatively and never automatically replayed; cancel stops new work and preserves verified completed mutations.
+- [x] Applying selected/missing/conflicting tags and the single Analyze and Apply workflow respect profile, clipping and approved folder/track/album write scope, without unnecessary decoding.
+- [x] Every mutation persists original values/absence and intent before writing, verifies the observed result, updates the own-write fingerprint and reports partial failures or unsupported formats.
+- [x] Disposable fixtures round-trip exact supported tag values and absence; unrelated metadata, artwork and audio payload integrity verified for enabled write formats. Opus never modified.
+- [x] Selective apply/remove/restore protects deferred Album Gain fields; whole-group preflight and partial failure handling never claim multi-file atomicity.
+- [x] Stale results, external file changes, newer outstanding mutations, missing/moved files or a different library identity block unsafe actions; restore order and prior-history protection match §11.
+- [x] Interrupted write events are reconciled conservatively and never automatically replayed; cancel stops new work and preserves verified completed mutations.
+
+Checkpoint 2026-12-23 — Start milestone (a), isolated fixtures only. No enabled formats until safety gates pass. Pending §9 authorization for temporary tooling and verification scripts.
+
+Checkpoint 2026-12-23 — (a) Approved temporary FFmpeg and Python checks in disposable Docker. Baseline /api/tag-plan 404. Migration 0005 and fixed-size Mutagen FLAC adapter, ledger and one-use profile/scope confirmation. Apply #5 verified two synthetic tracks, prior mixed-case +1.23 and absence preserved in public history after restart, FFmpeg packet hashes, embedded PNG and title unchanged. Scan #6 reused both. Only isolated development container running new code. Next (b) combined job, removal and album safeguards.
+
+Checkpoint 2026-12-23 — (b) Docker API #7 combined analysis and apply verified 2/2; #8 reused both without decoding. Selective remove/apply retained album tags. Changed sibling blocked album preflight. Whole removal preserved audio packet hashes. Exclude #14 updated only eligible Track fields. Injected failure at member B (#16) left A verified, B uncertain, C stopped and unrelated track verified. Next (c) restore and external-change guards.
+
+Checkpoint 2026-12-23 — (c) Docker #17–18 restored mixed-case prior values and exact absence, PNG intact. #19–25 newer removal blocked older restore, partial album restore deferred; undoing whole removal then whole apply succeeded, second restore rejected. #26–31 rejected renamed and externally touched paths, earlier rollback remained blocked after rescan and a later write/undo. One-use confirmation replay rejected HTTP 409. Next (d) restart, cancellation, format matrix, UI and final verification.
+
+Checkpoint 2026-12-23 — (d) Format matrix #33–37 passed on nine writable fixtures (FLAC including mixed-case/multiple comments, MP2/MP3/WAV/AIFF each ID3v2.3 and v2.4 with padding). After apply, remove and both restores compared FFmpeg compressed stream hashes, PNG artwork, title/artist, custom ID3 text and version. Final full-file hashes exactly matched originals. M4A, MP4, Ogg Vorbis, WMA, WavPack and Opus stayed byte-identical and read-only. Next interruption, UI and additional safety gates.
+
+Checkpoint 2026-12-23 — (d) Injected cancellation inside write #38 completed only the active track. Crashes just before and just after mutation #40/41 yielded interrupted jobs and uncertain records with observed original/intended states; no replay. Added Library selection, profile/scope/count confirmation and History. Locked full-group tests #42–44 across nine format/version cases verified all 18 tracks, deferred partial selections and restored identical full hashes. #45–48 rejected insufficient padding, legacy RVA2, renamed Opus, unconfirmed new/changed paths and old-library restore; clear kept rollback usable. Next final safety review and image verification.
+
+Checkpoint 2026-12-23 — Completed T05. Migration 0005, tag_fields.py, mutations.py, tag_api.py, job/catalog/preview integration and Library/History controls. Final matrix #49–56 confirmed nine individual cases and 18 album tracks. Mixed folder #60–61 changed only eligible FLAC Track fields, preserved corrupt and Opus files (.ogg, .mp4, .opus) and returned to original hashes after removal. Unconfirmed request rejected.
+
+Final Docker image matched all 12 changed application files. Fresh isolated in-memory test on two FLAC and one MP3 copies verified 3/3 at each step of Analyze and Apply, Remove and two newest-first restores, history links and identical whole-file SHA-256. JavaScript syntax and diff checks passed. Writes require verified native FLAC or plain ID3 layouts with sufficient padding. Other layouts stay read-only. Album updates are non-atomic, interrupted writes require inspection and rollback cannot substitute for backups. Same-size replacements preserving mtime can evade detection. Local UI and History endpoint returned HTTP 200 after restart. Next manual check in Library using the three pre-analyzed synthetic files in Tag-check at http://127.0.0.1:8472. Browser review left to owner. Stop at T05.
 
 ### T06 — Persistent automations
 Blocked by: T05. Status: Pending.

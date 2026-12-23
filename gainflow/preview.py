@@ -67,13 +67,15 @@ def compare(tags, proposals, prefix, m):
         proposals[key] = {"value": new, "change": state}
 
 
-def preview(rows, profile, folders=None):
+def preview(rows, profile, folders=None, *, selection=None):
     """Album values require a complete, in-scope group from one measurement."""
     index = {}
     for row in rows:
         path = row["path"]
         selected = row["selected"] if not folders else any(
             not folder or path.startswith(folder + "/") for folder in folders)
+        if selection is not None:
+            selected = path in selection
         p = dict(selected=selected, proposals={}, reasons=[], needs_scan=False,
                  excluded=False, risk=False, limited=False)
         row["preview"] = p

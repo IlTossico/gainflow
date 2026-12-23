@@ -5,7 +5,9 @@ html[data-bs-theme="dark"] {
 #settings { max-width: 40rem; margin: auto; }
 #profiles { max-width: 48rem; margin: auto; }
 #edit-profile { max-width: 100%; }
-#results td:nth-child(9), #results td:last-child { min-width: 15rem; overflow-wrap: anywhere; }
+#results td:nth-child(10), #results td:last-child { min-width: 15rem; overflow-wrap: anywhere; }
+#operations { overflow-wrap: anywhere; }
+#operations summary { cursor: pointer; }
 #preview-status, #dashboard-profile, #profile-status { overflow-wrap: anywhere; }
 header { flex-wrap: wrap; gap: .75rem; }
 nav a { color: inherit; padding: .5rem 0; }
@@ -17,10 +19,10 @@ nav [aria-current] { color: #7242c7; border-bottom: 2px solid currentColor; }
 #folders label { cursor: pointer; margin-left: .4rem; }
 #filter { max-width: 20rem; }
 #results td { font-family: var(--tblr-font-monospace); white-space: pre-line; }
-#results td:first-child, #results td:nth-child(2), #results td:last-child {
+#results td:nth-child(2), #results td:nth-child(3), #results td:last-child {
   min-width: 12rem; overflow-wrap: anywhere;
 }
-#results td:first-child { min-width: 16rem; }
+#results td:nth-child(2) { min-width: 16rem; }
 #activity { overflow-wrap: anywhere; }
 progress, input { accent-color: #9364dd; }
 #distribution div { display: grid; grid-template-columns: 7rem 1fr 4rem; gap: 1rem; align-items: center; }

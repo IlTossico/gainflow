@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from . import catalog, database, jobs, profiles
 from .preview import preview
+from . import tag_api
 
 static = Path(__file__).with_name("static")
 
@@ -39,6 +40,7 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(profiles.router)
+app.include_router(tag_api.router)
 app.mount("/static", StaticFiles(directory=static))
 
 
@@ -76,6 +78,7 @@ class PreviewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     profile_id: int = Field(strict=True, gt=0)
     folders: list[str] = Field(default_factory=list, max_length=1024)
+    paths: list[str] = Field(default_factory=list)
 
 
 @app.post("/api/preview")
@@ -87,7 +90,7 @@ def proposals(request: PreviewRequest):
     except ValueError:
         raise HTTPException(400, "Invalid folder")
     rows = jobs.results()
-    preview(rows, profile, request.folders)
+    preview(rows, profile, request.folders, selection=set(request.paths) or None)
     return {"profile": profile, "rows": rows}
 
 
