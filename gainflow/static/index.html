@@ -10,6 +10,7 @@
   <script defer src="/static/settings.js"></script>
   <script defer src="/static/profiles.js"></script>
   <script defer src="/static/tags.js"></script>
+  <script defer src="/static/automations.js"></script>
   <script defer src="/static/library.js"></script>
 </head>
 <body>
@@ -20,6 +21,7 @@
         <a href="#dashboard">Dashboard</a>
         <a href="#library">Library</a>
         <a href="#profiles">Profiles</a>
+        <a href="#automations">Automations</a>
         <a href="#history">History</a>
         <a href="#settings">Settings</a>
       </nav>
@@ -101,8 +103,35 @@
         </table>
       </div>
     </section>
+    <section id="automations" hidden>
+      <h1>Automations</h1>
+      <p id="zone"></p>
+      <p>Incremental scans only. Missing dates and clock times are skipped. Repeated times run once at the earlier offset. Missed or overlapping runs are never replayed.</p>
+      <div id="schedule-status" role="alert"></div>
+      <div id="schedules" class="d-grid gap-2 mb-3"></div>
+      <form id="schedule-form" class="card card-body d-grid gap-3">
+        <h2 id="schedule-title">New automation</h2>
+        <div>Select folders in <a href="#library">Library</a>, then return here.
+          <button type="button" class="btn btn-sm" id="use-folders">Use checked folders</button>
+          <div id="schedule-scope" class="text-break" role="status"></div>
+        </div>
+        <div class="d-flex flex-wrap gap-3">
+          <label>Profile<select id="schedule-profile" class="form-select" required></select></label>
+          <label>Repeat<select id="frequency" class="form-select">
+            <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+          </select></label>
+          <label hidden>Day<select id="schedule-day" class="form-select"></select></label>
+          <label>Local time<input type="time" class="form-control" id="schedule-time" required></label>
+        </div>
+        <label><input type="checkbox" id="schedule-enabled" checked> Enabled</label>
+        <label><input type="checkbox" id="schedule-write"> Automatically write ReplayGain tags after analysis using the latest profile settings</label>
+        <div><button class="btn btn-primary">Save automation</button>
+          <button type="button" class="btn" id="schedule-new">New automation</button></div>
+      </form>
+    </section>
     <section id="history" hidden>
       <h1>History</h1>
+      <details class="mb-3"><summary>Automation events</summary><div id="schedule-events"></div></details>
       <p>Tag operations · Restore the newest outstanding change first. Album changes require all affected members. Back up your music separately.</p>
       <div id="operations" class="d-grid gap-3"></div>
     </section>

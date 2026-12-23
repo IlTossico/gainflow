@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from . import catalog, database, jobs, profiles
+from . import automations, catalog, database, jobs, profiles
 from .preview import preview
 from . import tag_api
 
@@ -31,9 +31,11 @@ async def lifespan(app):
         raise RuntimeError(f"Unexpected rsgain version: {banner}")
     database.migrate()
     jobs.recover()
+    automations.startup()
     try:
         yield
     finally:
+        await asyncio.to_thread(automations.shutdown)
         await asyncio.to_thread(jobs.shutdown)
         database.engine.dispose()
 
@@ -41,6 +43,7 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(profiles.router)
 app.include_router(tag_api.router)
+app.include_router(automations.router)
 app.mount("/static", StaticFiles(directory=static))
 
 

@@ -519,16 +519,22 @@ Checkpoint 2026-12-23 — Completed T05. Migration 0005, tag_fields.py, mutation
 Final Docker image matched all 12 changed application files. Fresh isolated in-memory test on two FLAC and one MP3 copies verified 3/3 at each step of Analyze and Apply, Remove and two newest-first restores, history links and identical whole-file SHA-256. JavaScript syntax and diff checks passed. Writes require verified native FLAC or plain ID3 layouts with sufficient padding. Other layouts stay read-only. Album updates are non-atomic, interrupted writes require inspection and rollback cannot substitute for backups. Same-size replacements preserving mtime can evade detection. Local UI and History endpoint returned HTTP 200 after restart. Next manual check in Library using the three pre-analyzed synthetic files in Tag-check at http://127.0.0.1:8472. Browser review left to owner. Stop at T05.
 
 ### T06 — Persistent automations
-Blocked by: T05. Status: Pending.
+Blocked by: T05. Status: Completed.
 Stories: US13 (reference guard), US28–US29.
 
 What to build: the owner manages independent daily/weekly/monthly local-time schedules for folder scopes and profiles, sees next execution and enables optional automatic writes explicitly. Schedules use the same job path as manual actions.
 
 Acceptance:
-- [ ] Schedule create/edit/disable/delete and next-run display work across application restart. Profile deletion is blocked while any schedule references it, including disabled schedules.
-- [ ] Scheduled work is incremental; default analyze-only, explicit automatic-write opt-in and current profile snapshot; changes never trigger implicit processing.
-- [ ] One active operation at most; overlaps produce a history skip event with no queue/catch-up; other future schedules remain intact.
-- [ ] Tested local timezone, supported recurrences/calendar edge cases, DST and downtime behavior match the documented conservative §12/13 policy; no destructive catch-up.
+- [x] Schedule create/edit/disable/delete and next-run display work across application restart. Profile deletion is blocked while any schedule references it, including disabled schedules.
+- [x] Scheduled work is incremental; default analyze-only, explicit automatic-write opt-in and current profile snapshot; changes never trigger implicit processing.
+- [x] One active operation at most; overlaps produce a history skip event with no queue/catch-up; other future schedules remain intact.
+- [x] Tested local timezone, supported recurrences/calendar edge cases, DST and downtime behavior match the documented conservative §12/13 policy; no destructive catch-up.
+
+Checkpoint 2026-12-23 — T06 backend. No automation routes initially. Migration 0006, automations.py, main.py and jobs.py in isolated Docker with tmpfs SQLite and synthetic padded WAV. Manual console, controlled UTC clock, Europe/Rome. Daily 02:30 skipped March 29, Sunday moved to April 5, April 31 to May 31. October 25 used +02 only, still job #5 after restart at +01. Simultaneous and manual overlaps recorded skips. Missing folder failed with next date preserved. Enabled and disabled profile deletion returned 409, removal released profile. #1 measured without tags, profile edit started nothing, #2 applied -17 with ReplayGain read back, #3 reused one unchanged. Next UI, real wake-up, HTTP restart and final checks.
+
+Checkpoint 2026-12-23 — Automations form, Library folder selection, History events and next-run display wired. Real APScheduler wake-up 16:37:00.002554 Europe/Rome started #6. Invalid TZ disabled scheduling. Isolated Uvicorn read /etc/localtime +00:00 and served JS (200). HTTP POST/PUT #5 survived process restart disabled at 20:15, no next execution, latest job still #6. DELETE returned #5. Invalid 24:00 and weekday 8 returned 422. Next review delayed wake-up and library identity, finish verification.
+
+Checkpoint 2026-12-23 — T06 completed. Single UTC APScheduler minute trigger, future-only local dates rebuilt from SQLite at startup or edit. TZ (IANA) overrides /etc/localtime. Skip absent dates, gaps, second fold and dispatch delays over one second. Three seconds late left #6 unchanged, next normal occurrence ran #7. February 31 advanced to March 31. Replacing library blocked automatic writes, recorded skip and returned no next date after process restart. HTTP confirmed deleted #5 absent and Automations markup served. Node syntax checks on changed JS and git diff --check passed. Disposable container exited. Browser interaction and actual host timezone remain owner checks. Stop before T07.
 
 ### T07 — Complete Library, Dashboard and Settings
 Blocked by: T05. Status: Pending.

@@ -25,7 +25,7 @@ async function api(url, options) {
 }
 
 function navigate() {
-  const views = ["dashboard", "library", "profiles", "history", "settings"];
+  const views = ["dashboard", "library", "profiles", "automations", "history", "settings"];
   const name = views.find(id => location.hash === "#" + id) || "library";
   for (const id of views) byId(id).hidden = id !== name;
   for (const link of document.querySelectorAll("nav a")) {
@@ -36,6 +36,7 @@ function navigate() {
   }
   window.scrollTo(0, 0);
   if (name === "history") loadHistory();
+  if (name === "automations") loadSchedules();
 }
 window.addEventListener("hashchange", navigate);
 navigate();

@@ -64,6 +64,7 @@ async function tagAction(operation, paths, source) {
 }
 
 async function loadHistory() {
+  loadScheduleEvents();
   const list = byId("operations");
   try {
     const jobs = await api("tag-history");

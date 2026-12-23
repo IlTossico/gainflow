@@ -127,9 +127,11 @@ def options(profile_id, paths, full=False):
                 operation="Analyze", full=full, **profile)
 
 
-def start(paths, full=False, library=None, profile_id=None, plan=None):
+def start(paths, full=False, library=None, profile_id=None, plan=None, *, automation=None, write=False):
     global worker
-    with guard:
+    if not guard.acquire(blocking=automation is None):
+        raise Busy
+    try:
         if worker and worker.is_alive():
             raise Busy
         current = status()
@@ -142,6 +144,10 @@ def start(paths, full=False, library=None, profile_id=None, plan=None):
             snapshot = plan["snapshot"]
         else:
             snapshot = options(profile_id, catalog.scope(paths), full)
+            if automation is not None:
+                snapshot["automation"] = automation
+                if write:
+                    snapshot["operation"] = "Analyze and Apply"
         progress = dict(state="running", started=time(), activity="Listing folders",
                         total=None, processed=0, measured=0, reused=0, removed=0,
                         skipped=0, error=0, deferred=0, risk=0, album_risk=0,
@@ -160,6 +166,8 @@ def start(paths, full=False, library=None, profile_id=None, plan=None):
             save(job, progress)
             raise
         return job
+    finally:
+        guard.release()
 
 
 def cancel(job):
@@ -309,6 +317,15 @@ def run(job, snapshot, progress, plan=None):
         cache = {} if snapshot["full"] else {p: r for p, r in previous.items() if r["compatible"]}
         groups, observed, missing = catalog.plan(
             paths, stop, lambda p: activity("Inspecting /" + p), previous, cache)
+        if "automation" in snapshot and snapshot["operation"] == "Analyze and Apply":
+            # The scheduled scope is authorized. Freeze only selected inputs
+            # before analysis, excluding any extra album members.
+            plan = dict(snapshot=snapshot, mount=mount, items=[
+                dict(path=p, stamp=[r.get("size"), r.get("mtime_ns")], tags=r.get("tags"),
+                     eligible=r["state"] == "ready" and catalog.Path(p).suffix.lower() in WRITABLE
+                     and catalog.Path(p).suffix.lower() in snapshot["formats"], reason=r.get("reason"))
+                for p, r in observed.items() if r["selected"]
+            ])
         if stop.is_set():
             raise Cancelled
         mutations.invalidate_history(status()["library"], observed, missing)
