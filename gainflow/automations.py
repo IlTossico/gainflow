@@ -142,7 +142,7 @@ def dispatch():
 @router.get("/events")
 def events():
     with engine.connect() as conn:
-        return [dict(automation=r.automation, message=r.message,
+        return [dict(id=r.id, automation=r.automation, message=r.message,
                      occurred=datetime.fromtimestamp(r.occurred, zone or UTC).isoformat())
                 for r in conn.execute(text("SELECT * FROM automation_events ORDER BY id DESC"))]
 

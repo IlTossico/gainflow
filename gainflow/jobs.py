@@ -27,20 +27,35 @@ class Busy(Exception):
 def status(job=None):
     with engine.connect() as conn:
         if job is not None:
-            row = conn.execute(text("SELECT * FROM jobs WHERE id=:job"), {"job": job}).first()
+            row = conn.execute(text("SELECT * FROM jobs WHERE id=:job AND progress!='{}'"),
+                               {"job": job}).first()
             if not row:
                 return None
             return dict(id=row.id, library=row.library, snapshot=json.loads(row.snapshot),
                         **json.loads(row.progress))
         row = conn.execute(text("""
             SELECT a.library, a.generation, j.id, j.snapshot, j.progress
-            FROM active_library a LEFT JOIN jobs j ON j.library=a.library
+            FROM active_library a LEFT JOIN jobs j ON j.library=a.library AND j.progress!='{}'
             ORDER BY j.id DESC LIMIT 1
         """)).one()
         if row.id is None:
             return dict(state="idle", library=row.library, generation=row.generation)
         return dict(id=row.id, library=row.library, generation=row.generation,
                     snapshot=json.loads(row.snapshot), **json.loads(row.progress))
+
+
+def outcomes(job):
+    with engine.connect() as conn:
+        return [dict(row) for row in conn.execute(text("""
+            SELECT path, json_extract(result,'$.state') AS state,
+                   json_extract(result,'$.reused') AS reused,
+                   json_extract(result,'$.reason') AS reason,
+                   json_extract(result,'$.deferred') AS deferred,
+                   json_extract(result,'$.assessment.excluded') AS excluded,
+                   json_extract(result,'$.assessment.album_deferred') AS album_deferred,
+                   json_extract(result,'$.measurement.lufs') AS lufs
+            FROM outcomes WHERE job=:job ORDER BY path
+        """), {"job": job}).mappings()]
 
 
 def results(snapshot=None):
@@ -69,6 +84,44 @@ def results(snapshot=None):
     return data
 
 
+def prune_cache(conn):
+    # Cleared job rows carry only the provenance needed by current measurements.
+    # Keep the high-water ID so stale restore links can never identify a new job.
+    conn.execute(text("""
+        DELETE FROM outcomes WHERE job IN (SELECT id FROM jobs WHERE progress='{}')
+        AND NOT EXISTS (SELECT 1 FROM catalog WHERE catalog.path=outcomes.path
+                        AND catalog.job=outcomes.job)
+    """))
+    conn.execute(text("""
+        DELETE FROM jobs WHERE progress='{}' AND id < (SELECT max(id) FROM jobs)
+        AND id NOT IN (SELECT job FROM catalog)
+    """))
+
+
+def clear_history(last_job, last_event):
+    with guard, engine.begin() as conn:
+        if worker and worker.is_alive():
+            raise Busy
+        if (conn.scalar(text("SELECT max(id) FROM jobs WHERE progress!='{}'")) != last_job
+                or conn.scalar(text("SELECT max(id) FROM automation_events")) != last_event
+                or conn.scalar(text("SELECT 1 FROM mutations WHERE state='pending' LIMIT 1"))
+                or conn.scalar(text("SELECT 1 FROM jobs WHERE json_extract(progress,'$.state')='running' LIMIT 1"))):
+            raise Busy
+        # Clear the entire chain together. Removing a newer mutation alone
+        # could incorrectly make an older one eligible for rollback.
+        conn.execute(text("DELETE FROM mutations"))
+        conn.execute(text("DELETE FROM automation_events"))
+        conn.execute(text("""
+            UPDATE jobs SET progress='{}', snapshot=json_object(
+                'engine',json_extract(snapshot,'$.engine'), 'build',json_extract(snapshot,'$.build'),
+                'peak',json_extract(snapshot,'$.peak'), 'ceiling',json_extract(snapshot,'$.ceiling'),
+                'profile',json_extract(snapshot,'$.profile'), 'target',json_extract(snapshot,'$.target'),
+                'mode',json_extract(snapshot,'$.mode'))
+        """))
+        prune_cache(conn)
+        conn.execute(text("UPDATE active_library SET generation=generation+1"))
+
+
 def maintain(library, replace):
     with guard, engine.begin() as conn:
         if worker and worker.is_alive():
@@ -79,12 +132,14 @@ def maintain(library, replace):
             library = str(uuid4())
             conn.execute(text("INSERT INTO libraries (id) VALUES (:id)"), {"id": library})
         conn.execute(text("DELETE FROM catalog"))
+        prune_cache(conn)
         conn.execute(text("UPDATE active_library SET library=:id, generation=generation+1"),
                      {"id": library})
     return {"library": library}
 
 
 def save(job, progress, rows=(), removed=()):
+    progress["updated"] = time()
     with engine.begin() as conn:
         if rows:
             conn.execute(text("INSERT INTO outcomes VALUES (:job, :path, :result)"),
@@ -100,6 +155,8 @@ def save(job, progress, rows=(), removed=()):
             conn.execute(text("DELETE FROM catalog WHERE path=:path"), [{"path": p} for p in removed])
         conn.execute(text("UPDATE jobs SET progress=:data WHERE id=:job"),
                      dict(data=json.dumps(progress), job=job))
+        if progress["state"] != "running" and conn.scalar(text("SELECT 1 FROM jobs WHERE progress='{}' LIMIT 1")):
+            prune_cache(conn)
 
 
 def recover():
@@ -115,8 +172,9 @@ def recover():
             states = [event["state"] for event in events]
             last.update(processed=len(events), verified=states.count("verified"),
                         unchanged=states.count("unchanged"), skipped=states.count("skipped"),
-                        error=states.count("error") + states.count("uncertain"))
-        last.update(state="interrupted", activity="Server restarted", ended=time(), eta=None)
+                        error=last.get("analysis_errors", 0) + states.count("error") + states.count("uncertain"))
+        last.update(state="interrupted", activity="Server restarted; work was not resumed",
+                    ended=last.get("updated"), eta=None)
         save(job, last)
 
 
@@ -279,7 +337,9 @@ def selected_items(rows, snapshot, paths):
 def write_phase(job, plan, progress, missing=None, previous=None):
     items = plan["items"]
     progress.update(total=len(items), processed=0, verified=0, unchanged=0, eta=None, phase="tags",
+                    analysis_errors=progress["error"], analysis_deferred=progress["deferred"],
                     analysis_skipped=progress["skipped"], skipped=0, deferred=0)
+    save(job, progress)
     for item in mutations.preflight(items, stop):
         if stop.is_set():
             raise Cancelled

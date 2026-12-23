@@ -139,8 +139,13 @@
     </section>
     <section id="history" hidden>
       <h1>History</h1>
+      <div class="d-flex flex-wrap gap-2 mb-2">
+        <button id="refresh-history" class="btn btn-sm">Refresh history</button>
+        <button id="delete-history" class="btn btn-sm btn-outline-danger" disabled>Delete all history</button>
+      </div>
+      <p role="status" id="history-status"></p>
       <details class="mb-3"><summary>Automation events</summary><div id="schedule-events"></div></details>
-      <p>Tag operations · Restore the newest outstanding change first. Album changes require all affected members. Back up your music separately.</p>
+      <p>Restore the newest outstanding change first. Album changes require all affected members. Cancellation and interruption leave completed writes in place. Back up your music separately.</p>
       <div id="operations" class="d-grid gap-3"></div>
     </section>
     <section id="profiles" hidden>

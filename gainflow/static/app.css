@@ -29,6 +29,7 @@ header { flex-wrap: wrap; gap: .75rem; }
 nav a { color: inherit; padding: .5rem 0; }
 nav [aria-current] { color: #7242c7; border-bottom: 2px solid currentColor; }
 [data-bs-theme="dark"] nav [aria-current] { color: #bf9aff; }
+#folders .wb-header { display: none; }
 #folders {
   height: 15rem;
   --wb-font-stack: var(--tblr-font-sans-serif);

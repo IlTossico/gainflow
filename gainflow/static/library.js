@@ -65,6 +65,9 @@ function initFolders() {
   const status = byId("folder-status");
   status.textContent = "";
   folderTree = new mar10.Wunderbaum({
+    // Hide the header in app.css. Wunderbaum otherwise serializes an inline
+    // style when rebuilding the tree, which the page's CSP correctly blocks.
+    header: true,
     element: byId("folders"), checkbox: true, selectMode: "multi",
     source: [folder("")],
     iconMap: {
@@ -249,7 +252,7 @@ function update(job) {
     job.deferred + " deferred", job.eta != null && "ETA " + job.eta + " s"
   ].filter(Boolean).join(" · ") : "";
   if (first || !running) refresh();
-  if (!byId("history").hidden && !running) loadHistory();
+  if (!byId("history").hidden && (first || !running || job.id !== historyHead?.last_job)) loadHistory();
 }
 
 async function submit(url, body) {

@@ -558,29 +558,53 @@ Checkpoint 2026-12-23 — Wired Wunderbaum, Tabulator active filtered data, safe
 Checkpoint 2026-12-23 — T07 completed at developer verification scope. One worker reused 2/2 (#7). Changed settings invalidated pending confirmation (409). Fresh combined #8 verified both, no outstanding tag differences. Restore #9 verified both, a.wav hash and formula-like title preserved. Disposable container exited. Effective formats intersect global and profile choices. Worker bound 1–32, independent groups only. JS syntax, git diff --check and static UI review passed. Reviewed pinned Tabulator active vs visible row paths, text-only rendering, keyboard handlers, shared progress, local dependencies and themes. Font and four tree icons served 200. Notices, weights and SHA256 in THIRD_PARTY_NOTICES.md. CSV quotes text and prefixes risky cells with an apostrophe; spreadsheet re-saving can remove protection. Full catalog retained client-side. Owner browser checks pending for lazy folders, keyboard, scrolling, sorting, filtered selection and download, chart rendering, navigation during jobs and responsive dark/light layouts. No browser automation or production rebuild. Stop before T08.
 
 ### T08 — History and operational resilience
-Blocked by: T06, T07. Status: Pending.
+Blocked by: T06, T07. Status: Completed.
 Stories: US09 (history isolation), US20 (history restore), US25–US27, US29–US32.
 
 What to build: the owner examines complete persistent job history and per-file outcomes, restores from earlier operations, and deletes history only with explicit rollback-loss warning. Verify integrated manual/scheduled behavior during interruption/reconnect and reset.
 
 Acceptance:
-- [ ] History includes date, duration, profile/scope, status, counts, errors and appropriate restore actions; never silently edits a past profile snapshot.
-- [ ] History retained indefinitely unless explicitly confirmed for deletion; warn about loss of rollback capability. Analysis reset and library replacement never remove historical operations.
-- [ ] Reconnect/restart retrieves actual persisted job state; abandoned running jobs are marked accurately, pending writes reconciled; completed results remain and destructive work does not resume automatically.
-- [ ] Manual/scheduled overlap, cancellation, partial failure, restore and reset work end-to-end on disposable data; no orphan active job or automatic rollback.
-- [ ] Any retained history deletion leaves subsequent restore guards conservative and does not permit unsafe writes from older history.
+- [x] History includes date, duration, profile/scope, status, counts, errors and appropriate restore actions; never silently edits a past profile snapshot.
+- [x] History retained indefinitely unless explicitly confirmed for deletion; warn about loss of rollback capability. Analysis reset and library replacement never remove historical operations.
+- [x] Reconnect/restart retrieves actual persisted job state; abandoned running jobs are marked accurately, pending writes reconciled; completed results remain and destructive work does not resume automatically.
+- [x] Manual/scheduled overlap, cancellation, partial failure, restore and reset work end-to-end on disposable data; no orphan active job or automatic rollback.
+- [x] Any retained history deletion leaves subsequent restore guards conservative and does not permit unsafe writes from older history.
+
+Checkpoint 2026-12-23 — T08 baseline in Docker with isolated tmpfs SQLite and synthetic WAV files. Job #1 completed, /api/tag-history returned [] and /api/history returned 404. Catalog references outcomes and jobs. Next extend History, retain only current cache dependencies on explicit full history deletion and verify rollback isolation.
+
+Checkpoint 2026-12-23 — GET /api/history now included prior scan #1 with both measured paths, local start and snapshot. Two SSE readers received #1, text/event-stream, no-cache, X-Accel-Buffering no and ping. Paused fsync at the OS boundary on synthetic Apply #2, observed pending intent and actual new tags, disconnected SSE while job stayed running. Manual conflict and delete during job both 409. Next scheduler overlap, kill and restart.
+
+Checkpoint 2026-12-23 — Real APScheduler 18:07 occurrence during #2 recorded a single skip. Killed isolated Uvicorn after pwrite while fsync was paused. After restart SSE returned interrupted, #2 first path uncertain with intended fields observed, second untouched, two catalog rows retained. #3 rescan completed. #4 cancellation during removal completed just a.wav, verified and persisted cancelled without undo. History UI integrated. Next reset, partial failure, newest-first restore and deletion.
+
+Checkpoint 2026-12-23 — Reset emptied catalog and retained #1–4. Restore #5 restored the completed portion of cancelled #4. #6 combined, #7 selective failure after external touch (a.wav error, b.wav verified), #6 restore candidates zero while #7 outstanding. Edited target to −17, seven snapshots remained −18. Unconfirmed deletion 400. Confirmed full purge returned empty jobs and events with identical public catalog, earlier restore confirmation token and fresh request both 409. Next verify post-purge scheduled job, library replacement and final checks.
+
+Checkpoint 2026-12-23 — Power loss recovery. HEAD 3c6dd8a, nine unstaged T08 files intact, diff check passed. Docker Desktop restarted, original gainflow-gainflow-1 exited 255 and left stopped. Previous tmpfs container absent. Earlier scheduled #8 verified 2/2 after deletion, stale purge returned 409. No result for the interrupted selective restore. Repeat that sequence with fresh disposable data, then test replacement and restart.
+
+Checkpoint 2026-12-23 — Fresh isolated Docker run with SQLite and two padded WAVs in RAM. #1 scan produced two entries. Confirmed purge preserved both entries exactly, GET /history/1 returned 404 and SSE idle. Served History control and explicit rollback warning confirmed. Next scheduled 18:17 execution and selective restore.
+
+Checkpoint 2026-12-23 — T08 completed. Real 18:17 scheduled #2 reused 2/2 and verified both writes after purge. Stale deletion returned 409. Selective restore #3 returned b.wav to its original SHA256 and left a.wav byte-identical to its tagged state. Replacement retained #2–3 as previous-library jobs and blocked the pending restore token (409). First restart request preceded readiness. Repeated on fresh tmpfs after Uvicorn startup completed. Prior job and verified outcome retained, new library idle, old schedule had no next run, fresh cross-library restore denied 409 with identical file hash. JS syntax and git diff --check passed. Temporary containers removed. History clears all libraries together, preserving current catalog dependencies and job ID continuity. Browser review remains manual. Original container left stopped (255). Stop before T09.
 
 ### T09 — Release readiness and documentation
-Blocked by: T08. Status: Pending.
+Blocked by: T08. Status: Completed.
 Stories: US01, US02, US34; final audit of US01–US34 and all requirements.
 
 What to build: the owner receives the complete working local Docker application and concise English repository documentation. Verify all stories and critical gates against actual code; finish license/notices, README, CHANGELOG, AGENTS.md and gitignore as specified. Do not deploy, commit or push.
 
 Acceptance:
-- [ ] Docker build/install parameters, port, mounts, timezone, persistence/migrations and restart verified with disposable data where environment permits; actual unverified steps clearly identified.
-- [ ] Documentation accurately covers supported analysis/write formats and limitations (explicit Opus exclusion), usage, backup/rollback limitations, trusted local use and no promised support/maintenance; third-party notices and exact version/license records correct.
-- [ ] All US01–US34, approved domain rules, §12/14 critical gates and earlier ticket checkboxes reviewed; implemented behavior distinguished from limitations, failures or pending work.
-- [ ] Final Italian summary reports real checks/evidence, outstanding risks and manual review steps; local changes remain uncommitted.
+- [x] Docker build/install parameters, port, mounts, timezone, persistence/migrations and restart verified with disposable data where environment permits; actual unverified steps clearly identified.
+- [x] Documentation accurately covers supported analysis/write formats and limitations (explicit Opus exclusion), usage, backup/rollback limitations, trusted local use and no promised support/maintenance; third-party notices and exact version/license records correct.
+- [x] All US01–US34, approved domain rules, §12/14 critical gates and earlier ticket checkboxes reviewed; implemented behavior distinguished from limitations, failures or pending work.
+- [x] Final Italian summary reports real checks/evidence, outstanding risks and manual review steps; local changes remain uncommitted.
+
+Checkpoint 2026-12-23 — T09. Docker Desktop restarted. Stopped b3f4bf5decd4 used T05 image 92ea7dc23c7e, loopback 8472 and T01 temp config/music with Demo and Tag-check only. Exit 255, no OOM or recorded Docker error, no application crash in tail. Read-only SQLite integrity OK, no FK failures, 0005 and four jobs. Reviewed earlier checkboxes, stories, §11, gates and evidence. Next verify isolated upgrade and clean workflow, finish docs, rebuild primary local test environment.
+
+Checkpoint 2026-12-23 — Build and copy upgrade 0005→0007 passed integrity/FKs, four jobs and 20 catalog entries preserved. Main recreated loopback-only, UID 10001, Europe/Rome. Fresh tmpfs API #1 deduplicated root + two descendants, 16 measured, 3 Opus exclusions, corrupt FLAC isolated, multidisc grouped, concurrent 409. #2 reused 16. #3–6 combined, remove, two newest-first restores verified 3/3 each, all 21 SHA256 matched. Traversal 400. Edge authorized, all six views fit 390px, arrow/Space selected Demo. Two Orbit matches, Dashboard and History loaded. Found blocked inline style in Wunderbaum header initialization and optional favicon 404. Next retest CSP fix, actual CSV and persistence.
+
+Checkpoint 2026-12-23 — Final local validation. Image f967f59d2b10, container d29c6bd4564d on 127.0.0.1:8472 restarted and retained four jobs and 20 results. SQLite 0007 integrity OK, FK check empty, DELETE journal. Separate Compose install with README variables on 127.0.0.1:18472 using the built image retained 3/3 after restart. Europe/Rome verified on both. Temporary containers, network and browser profiles removed. Only main synthetic test environment left running. No real library access.
+
+Audit 2026-12-23 — US01–09 and §11 rules 1, 9, 12, 14 covered by T01–03/08 and fresh T09 scans. US10–21 and rules 2–8, 13 reviewed against T03–05, T08, rsgain read patch, catalog, preview, Jobs, selective writer and mutation ledger. Two-worker full CD1 scan measured both discs, deferred album tags. T05 matrix and T08 failure injection retained as evidence, not repeated in full. US22–25 and 33 checked in authorized Edge headless. CSP fix verified without relaxing policy. All views fit 390 CSS pixels in tested state, keyboard tree and header sorting, preview, Dashboard, History and schedule defaults worked. Synthetic in-browser 4,000 rows, 20 rendered, 2,000 filtered selections and actual CSV matches including last, none outside filter. US26–32 and rules 10–11 reviewed against T06/08 overlap, DST, cancellation, SSE, interruption, rollback and identity tests. No automated destructive operation on the primary instance.
+
+US34 — Updated README, unreleased CHANGELOG, THIRD_PARTY_NOTICES, Compose TZ passthrough and asset byte preservation. AGENTS.md and ignore rules reviewed. LICENSE byte-identical to Debian GPL-3, 21 installed pins and license files checked, rsgain and CRC++ notices, linked Debian versions, FFmpeg license and vendor asset hashes reviewed. JS syntax, pip check and git diff --check passed. No identified critical regression in tested paths. Nonblocking favicon 404. Limitations include full catalog client memory, non-atomic album writes, same-size/mtime blind spot, conservative format gates and temporary local mounts. Manual checks remain on actual Unraid permissions/timezone, large library performance, playback and cross-browser accessibility. Before any binary distribution review the final transitive inventory and assemble corresponding sources. No release or publication. Stop at T09.
 
 ## 16. Handoff and completion
 

@@ -2,6 +2,7 @@ import asyncio
 import os
 import re
 import subprocess
+from datetime import UTC, datetime
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -12,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from . import automations, catalog, database, jobs, profiles
+from . import automations, catalog, database, jobs, mutations, profiles
 from .preview import compare, preview
 from . import tag_api
 
@@ -151,6 +152,41 @@ def cancel(job: int):
 @app.get("/api/jobs/latest")
 def latest():
     return jobs.status()
+
+
+class HistoryDeletion(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    last_job: int | None
+    last_event: int | None
+    confirm_rollback_loss: StrictBool
+
+
+@app.get("/api/history")
+def history():
+    entries = mutations.history(include_scans=True)
+    for entry in entries:
+        entry["local_start"] = datetime.fromtimestamp(
+            entry["started"], automations.zone or UTC).isoformat(timespec="seconds")
+    return {"jobs": entries, "events": automations.events()}
+
+
+@app.get("/api/history/{job}")
+def history_details(job: int):
+    if jobs.status(job) is None:
+        raise HTTPException(404, "Unknown job")
+    return {"analysis": jobs.outcomes(job), "tags": mutations.history(job)}
+
+
+@app.delete("/api/history")
+def delete_history(request: HistoryDeletion):
+    if not request.confirm_rollback_loss:
+        raise HTTPException(400, "Confirm permanent loss of rollback history")
+    try:
+        with automations.lock:
+            jobs.clear_history(request.last_job, request.last_event)
+    except jobs.Busy:
+        raise HTTPException(409, "History changed, job running or pending verification. Refresh and retry.")
+    return {"cleared": True}
 
 
 @app.get("/api/jobs/{job}")

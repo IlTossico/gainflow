@@ -99,16 +99,11 @@ async function loadSchedules() {
   }, 30000);
 }
 
-async function loadScheduleEvents() {
+function loadScheduleEvents(events) {
   const list = byId("schedule-events");
-  try {
-    const events = await api("automations/events");
-    list.replaceChildren(...events.map(e => element("div",
-      e.occurred.replace("T", " ") + " · #" + e.automation + " · " + e.message)));
-    if (!events.length) list.textContent = "No automation events.";
-  } catch (error) {
-    list.textContent = error.message;
-  }
+  list.replaceChildren(...events.map(e => element("div",
+    e.occurred.replace("T", " ") + " · #" + e.automation + " · " + e.message)));
+  if (!events.length) list.textContent = "No automation events.";
 }
 
 document.getElementById("frequency").onchange = () => showDays();

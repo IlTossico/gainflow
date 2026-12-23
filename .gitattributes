@@ -1,3 +1,7 @@
 gainflow/static/tabler.min.css -text
+gainflow/static/*.min.js -text
+gainflow/static/tabulator.min.css -text
+gainflow/static/wunderbaum.css -text
+gainflow/static/*.svg -text
 LICENSE -text
 rsgain-read.patch text eol=lf

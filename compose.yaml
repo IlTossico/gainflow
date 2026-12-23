@@ -2,6 +2,8 @@ services:
   gainflow:
     build: .
     user: "${GAINFLOW_USER:-10001:10001}"
+    environment:
+      - TZ
     ports:
       - "${GAINFLOW_PORT:-8472}:8472"
     volumes:

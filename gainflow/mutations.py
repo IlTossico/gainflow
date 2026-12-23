@@ -51,11 +51,7 @@ def restore_items(source, paths, library):
                     or event["restores"] or event["undone"] or event["blocked"]):
                 item["skip"] = "Not eligible or external change detected"
                 continue
-            head = conn.execute(text("""
-                SELECT MAX(job) FROM mutations WHERE library=:library AND path=:path
-                AND state='verified' AND restores IS NULL AND undone IS NULL
-            """), dict(library=library, path=path)).scalar()
-            if head != source:
+            if event["newer"]:
                 item["skip"] = "Restore the newer change first"
                 continue
             latest = conn.execute(text("""
@@ -88,18 +84,23 @@ def restore_items(source, paths, library):
     return list(items.values())
 
 
-def history(job=None):
+def history(job=None, *, include_scans=False):
     with engine.connect() as conn:
         if job is not None:
-            rows = conn.execute(text("SELECT * FROM mutations WHERE job=:job ORDER BY path"),
-                                {"job": job}).mappings().all()
+            rows = conn.execute(text("""
+                SELECT m.*, EXISTS (
+                    SELECT 1 FROM mutations n WHERE n.library=m.library AND n.path=m.path
+                    AND n.job>m.job AND n.state='verified' AND n.restores IS NULL AND n.undone IS NULL
+                ) AS newer FROM mutations m WHERE m.job=:job ORDER BY path
+            """), {"job": job}).mappings().all()
             return [dict(row, intent=json.loads(row.intent) if row.intent else None,
                          observed=json.loads(row.observed) if row.observed else None) for row in rows]
         rows = conn.execute(text("""
             SELECT j.*, a.library=j.library AS active FROM jobs j CROSS JOIN active_library a
-            WHERE json_extract(j.snapshot, '$.operation') != 'Analyze' ORDER BY j.id DESC
-        """)).all()
-    return [dict(id=r.id, active=bool(r.active), snapshot=json.loads(r.snapshot),
+            WHERE j.progress!='{}' AND (:scans OR json_extract(j.snapshot, '$.operation') != 'Analyze')
+            ORDER BY j.id DESC
+        """), {"scans": include_scans}).all()
+    return [dict(id=r.id, library=r.library, active=bool(r.active), snapshot=json.loads(r.snapshot),
                  **json.loads(r.progress)) for r in rows]
 
 
