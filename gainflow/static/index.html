@@ -6,7 +6,13 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <title>Library · Gainflow</title>
   <link rel="stylesheet" href="/static/tabler.min.css">
+  <link rel="stylesheet" href="/static/tabulator.min.css">
+  <link rel="stylesheet" href="/static/wunderbaum.css">
   <link rel="stylesheet" href="/static/app.css">
+  <script defer src="/static/tabulator.min.js"></script>
+  <script defer src="/static/chart.umd.min.js"></script>
+  <script defer src="/static/wunderbaum.umd.min.js"></script>
+  <script defer src="/static/results.js"></script>
   <script defer src="/static/settings.js"></script>
   <script defer src="/static/profiles.js"></script>
   <script defer src="/static/tags.js"></script>
@@ -23,7 +29,7 @@
         <a href="#profiles">Profiles</a>
         <a href="#automations">Automations</a>
         <a href="#history">History</a>
-        <a href="#settings">Settings</a>
+        <a href="#settings"><img src="/static/settings.svg" width="17" height="17" alt=""> Settings</a>
       </nav>
       <span class="font-monospace" id="engine">Checking engine…</span>
     </header>
@@ -45,9 +51,14 @@
       <div class="card card-body">
         <h2>Track loudness · LUFS</h2>
         <p id="range"></p>
-        <div id="distribution"></div>
+        <div id="distribution"><canvas id="histogram" role="img" aria-label="Track distribution"></canvas></div>
       </div>
-      <a class="btn btn-primary mt-3" href="#library">Open Library</a>
+      <h2 class="mt-3">Latest operation</h2>
+      <p id="latest-summary" class="font-monospace"></p>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" href="#library">Open Library</a>
+        <button id="dashboard-apply" class="btn" disabled>Apply selected</button>
+      </div>
     </section>
     <section id="library">
       <h1>Library</h1>
@@ -55,7 +66,9 @@
         <div class="col-md-5">
           <fieldset class="card card-body h-100">
             <legend class="h3">Folders</legend>
-            <div id="folders"></div>
+            <div id="folders" class="wunderbaum" aria-label="Music folders"></div>
+            <small>Use arrows to browse and Space to select. Checked folders include all subfolders.</small>
+            <div id="folder-status" role="status"></div>
           </fieldset>
         </div>
         <div class="col-md-7">
@@ -83,6 +96,7 @@
         <h2 class="m-0">Saved results</h2>
         <input id="filter" type="search" class="form-control" aria-label="Filter results" placeholder="Filter by path, album or status">
         <span id="matches" class="text-secondary"></span>
+        <button class="btn btn-sm" id="export" disabled>Export filtered CSV</button>
       </div>
       <p>Freshness is checked when scanned. Stale values are for reference only. Peaks are linear. Gains are in dB.</p>
       <p id="preview-status" role="status"></p>
@@ -95,13 +109,7 @@
       </div>
       <p>Saved actions use checked tracks, including hidden selections, and the profile’s gain modes and formats. Select all album members for album changes. Back up your music first. Rollback cannot replace backups.</p>
       <p>Writing requires padded FLAC comments or existing padded ID3v2.3/2.4 in MP2, MP3, WAV or AIFF. Other layouts are read-only.</p>
-      <div class="card table-responsive" tabindex="0" aria-label="Analysis results">
-        <table class="table table-vcenter mb-0">
-          <thead><tr><th>Select</th><th>Path / metadata</th><th>Status</th><th>Track LUFS</th><th>Peak</th>
-          <th>Track gain</th><th>Album LUFS</th><th>Album peak</th><th>Album gain</th><th>Existing tags</th><th>Tag preview</th></tr></thead>
-          <tbody id="results"></tbody>
-        </table>
-      </div>
+      <div id="results" aria-label="Analysis results"></div>
     </section>
     <section id="automations" hidden>
       <h1>Automations</h1>
@@ -190,6 +198,13 @@
         <option value="dark">Dark</option>
         <option value="light">Light</option>
       </select>
+      <label class="form-label mt-3" for="workers">Analysis threads (1–32)</label>
+      <input id="workers" class="form-control" type="number" min="1" max="32" required disabled>
+      <fieldset class="mt-3">
+        <legend class="h3">Enabled formats</legend>
+        <p>Scans and tag actions use formats enabled here and in the profile. Opus is always excluded. Restore uses the original operation.</p>
+        <div id="global-formats" class="d-flex flex-wrap gap-3"></div>
+      </fieldset>
       <div class="d-flex align-items-center gap-3 mt-4">
         <button class="btn btn-primary" disabled>Save settings</button>
         <span role="status"></span>

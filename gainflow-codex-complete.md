@@ -537,17 +537,25 @@ Checkpoint 2026-12-23 — Automations form, Library folder selection, History ev
 Checkpoint 2026-12-23 — T06 completed. Single UTC APScheduler minute trigger, future-only local dates rebuilt from SQLite at startup or edit. TZ (IANA) overrides /etc/localtime. Skip absent dates, gaps, second fold and dispatch delays over one second. Three seconds late left #6 unchanged, next normal occurrence ran #7. February 31 advanced to March 31. Replacing library blocked automatic writes, recorded skip and returned no next date after process restart. HTTP confirmed deleted #5 absent and Automations markup served. Node syntax checks on changed JS and git diff --check passed. Disposable container exited. Browser interaction and actual host timezone remain owner checks. Stop before T07.
 
 ### T07 — Complete Library, Dashboard and Settings
-Blocked by: T05. Status: Pending.
+Blocked by: T05. Status: Completed.
 Stories: US02 (UI), US16, US22–US25, US33.
 
 What to build: the owner uses the finished responsive frontend, efficient detail table, filter/export actions, meaningful dashboard charts and settings, consistent with the previously delivered real workflow. No dependence on completed schedule implementation.
 
 Acceptance:
-- [ ] Library table supports virtualized detail, sorting, filtering, multi-selection and confirmed tag actions across correctly selected scope.
-- [ ] Filtered CSV includes every matching row, not just the visible rows/page; formula-like metadata handled safely; no unrelated spreadsheet dependency.
-- [ ] Dashboard counts/statistics, distribution, clipping and latest results reflect actual persisted data; average LUFS labeled as such.
-- [ ] Theme, one-thread default/configurable worker count and format settings persist; excluded Opus cannot be enabled. Existing Analyze/Apply/Restore controls remain functional.
-- [ ] Shared navigation, keyboard access, responsive layout, restrained purple accent, dark/light theme and cross-page progress match §7; no CDN. Manual visual review by owner remains distinct from developer checks.
+- [x] Library table supports virtualized detail, sorting, filtering, multi-selection and confirmed tag actions across correctly selected scope.
+- [x] Filtered CSV includes every matching row, not just the visible rows/page; formula-like metadata handled safely; no unrelated spreadsheet dependency.
+- [x] Dashboard counts/statistics, distribution, clipping and latest results reflect actual persisted data; average LUFS labeled as such.
+- [x] Theme, one-thread default/configurable worker count and format settings persist; excluded Opus cannot be enabled. Existing Analyze/Apply/Restore controls remain functional.
+- [x] Shared navigation, keyboard access, responsive layout, restrained purple accent, dark/light theme and cross-page progress match §7; no CDN. Manual visual review by owner remains distinct from developer checks.
+
+Checkpoint 2026-12-23 — T07 baseline. Native results rendered all rows, filtered selection relied on DOM checkboxes, no CSV, theme-only settings and fixed workers=1. Retrieved §12 local assets, npm SHA512 matched registry metadata. Next settings migration, bounded workers and UI integration.
+
+Checkpoint 2026-12-23 — 0007, database/main/jobs. Isolated Docker tmpfs HTTP, migrated 0006 light theme to one worker and ten formats. Dark, WAV-only and two workers persisted across Uvicorn restart. Opus rejected 422. Job #1 measured two new synthetic padded WAVs, verified 2/2 and read back gain/peak. Restore #2 verified 2/2 and both original SHA256 hashes matched. Next Library and Settings UI, Dashboard and CSV.
+
+Checkpoint 2026-12-23 — Wired Wunderbaum, Tabulator active filtered data, safe CSV, Chart.js, settings and shared job actions. #3 FLAC-only skipped both WAVs, zero workers rejected 422. #4 measured two at −14.91 LUFS with no risk, two tag changes. #5 selective Apply changed only a.wav, proposals dropped to one. #6 selective Remove restored original SHA256. Served HTML and all 14 referenced local resources HTTP 200. Manual Node filter/CSV check on 20,000 synthetic rows returned 10,000 matches including last row, no unrelated paths. Control, full-width and ASCII formula prefixes protected, negative numbers numeric, quotes doubled. Next final code, asset and job review.
+
+Checkpoint 2026-12-23 — T07 completed at developer verification scope. One worker reused 2/2 (#7). Changed settings invalidated pending confirmation (409). Fresh combined #8 verified both, no outstanding tag differences. Restore #9 verified both, a.wav hash and formula-like title preserved. Disposable container exited. Effective formats intersect global and profile choices. Worker bound 1–32, independent groups only. JS syntax, git diff --check and static UI review passed. Reviewed pinned Tabulator active vs visible row paths, text-only rendering, keyboard handlers, shared progress, local dependencies and themes. Font and four tree icons served 200. Notices, weights and SHA256 in THIRD_PARTY_NOTICES.md. CSV quotes text and prefixes risky cells with an apostrophe; spreadsheet re-saving can remove protection. Full catalog retained client-side. Owner browser checks pending for lazy folders, keyboard, scrolling, sorting, filtered selection and download, chart rendering, navigation during jobs and responsive dark/light layouts. No browser automation or production rebuild. Stop before T08.
 
 ### T08 — History and operational resilience
 Blocked by: T06, T07. Status: Pending.

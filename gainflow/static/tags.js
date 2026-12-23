@@ -7,11 +7,13 @@ function tagControls() {
   byId("selection-count").textContent = checkedTracks.size + " checked";
   byId("combined").disabled = byId("analyze").disabled;
   byId("apply").disabled = byId("remove").disabled = busy || !checkedTracks.size || !selectedProfile();
+  byId("dashboard-apply").disabled = byId("apply").disabled;
+  byId("dashboard-apply").textContent = "Apply selected (" + checkedTracks.size + ") · " +
+    (selectedProfile()?.name ?? "Select a profile in Library");
   for (const button of document.querySelectorAll("#operations button")) button.disabled = busy;
 }
 
 function selectionCell(path) {
-  const cell = element("td", "");
   const input = document.createElement("input");
   input.type = "checkbox";
   input.value = path;
@@ -23,8 +25,7 @@ function selectionCell(path) {
     clearPreview();
     tagControls();
   };
-  cell.append(input);
-  return cell;
+  return input;
 }
 
 async function tagAction(operation, paths, source) {
@@ -124,14 +125,12 @@ async function loadHistory() {
 function initTagActions() {
   byId("combined").onclick = () => tagAction("Analyze and Apply", selected());
   byId("apply").onclick = () => tagAction("Apply", [...checkedTracks]);
+  byId("dashboard-apply").onclick = byId("apply").onclick;
   byId("remove").onclick = () => tagAction("Remove", [...checkedTracks]);
   byId("select-results").onclick = () => {
-    for (const box of document.querySelectorAll("#results input")) {
-      checkedTracks.add(box.value);
-      box.checked = true;
-    }
+    for (const row of activeResults()) checkedTracks.add(row.path);
     clearPreview();
-    tagControls();
+    render();
   };
   byId("clear-results").onclick = () => {
     checkedTracks.clear();

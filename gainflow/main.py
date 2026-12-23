@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from . import automations, catalog, database, jobs, profiles
-from .preview import preview
+from .preview import compare, preview
 from . import tag_api
 
 static = Path(__file__).with_name("static")
@@ -50,6 +50,8 @@ app.mount("/static", StaticFiles(directory=static))
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     theme: Literal["dark", "light"]
+    workers: int | None = Field(default=None, strict=True, ge=1, le=32)
+    formats: list[str] | None = Field(default=None, min_length=1)
 
 
 @app.get("/")
@@ -59,13 +61,16 @@ def index():
 
 @app.get("/api/settings")
 def settings():
-    return {"theme": database.read_theme(), "engine": "rsgain 3.8"}
+    return dict(**database.read_settings(), engine="rsgain 3.8", supported=sorted(catalog.READERS))
 
 
 @app.put("/api/settings")
 def update(settings: Settings):
-    database.save_theme(settings.theme)
-    return settings
+    formats = settings.formats
+    if formats and not set(formats).issubset(catalog.READERS):
+        raise HTTPException(422, "Unsupported format")
+    database.save_settings(settings.theme, settings.workers, sorted(set(formats)) if formats else None)
+    return database.read_settings()
 
 
 class AnalysisRequest(BaseModel):
@@ -86,7 +91,7 @@ class PreviewRequest(BaseModel):
 
 @app.post("/api/preview")
 def proposals(request: PreviewRequest):
-    profile = profiles.get(request.profile_id)
+    profile = jobs.effective_profile(request.profile_id)
     try:
         for path in request.folders:
             catalog.validate(path)
@@ -158,7 +163,20 @@ def job_status(job: int):
 
 @app.get("/api/results")
 def results():
-    return jobs.results()
+    rows = jobs.results()
+    for row in rows:
+        assessment = row.get("assessment", {})
+        if (row["state"] != "measured" or row["stale"] or not row["selected"]
+                or assessment.get("excluded")):
+            continue
+        proposals = {}
+        if "track" in row["mode"]:
+            compare(row["tags"], proposals, "track", row["measurement"])
+        if ("album" in row["mode"] and row.get("album_measurement")
+                and not row["album_stale"] and not assessment.get("album_deferred")):
+            compare(row["tags"], proposals, "album", row["album_measurement"])
+        row["tag_changes"] = any(p["change"] != "same" for p in proposals.values())
+    return rows
 
 
 @app.get("/api/events", response_class=EventSourceResponse)

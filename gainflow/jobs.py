@@ -1,6 +1,8 @@
 """One server-side worker shared by analysis and all confirmed tag operations."""
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor
+from itertools import batched
 from threading import Event, Lock, Thread
 from time import time
 from uuid import uuid4
@@ -9,7 +11,7 @@ from sqlalchemy import text
 
 from . import catalog, profiles, mutations
 from .analysis import Cancelled, analyze
-from .database import engine
+from .database import engine, read_settings
 from .preview import preview, remember_targets
 from .tag_fields import WRITABLE
 
@@ -118,11 +120,19 @@ def recover():
         save(job, last)
 
 
-def options(profile_id, paths, full=False):
+def effective_profile(profile_id):
     profile = profiles.get(profile_id)
+    settings = read_settings()
+    profile["formats"] = sorted(set(profile["formats"]).intersection(settings["formats"]))
+    profile["workers"] = settings["workers"]
+    return profile
+
+
+def options(profile_id, paths, full=False):
+    profile = effective_profile(profile_id)
     mode = " + ".join(k for k in ("track", "album") if profile[k])
     return dict(scope=paths, profile=profile.pop("name"), profile_id=profile.pop("id"),
-                peak="Sample", mono="single", ceiling=0, mode=mode, workers=1,
+                peak="Sample", mono="single", ceiling=0, mode=mode,
                 engine="rsgain 3.8", build="gainflow-read-1",
                 operation="Analyze", full=full, **profile)
 
@@ -142,6 +152,10 @@ def start(paths, full=False, library=None, profile_id=None, plan=None, *, automa
                     or plan["mount"] != catalog.mount_identity()):
                 raise Busy
             snapshot = plan["snapshot"]
+            if snapshot["operation"] != "Restore":
+                current_options = options(snapshot["profile_id"], snapshot["scope"])
+                if dict(current_options, operation=snapshot["operation"]) != snapshot:
+                    raise Busy
         else:
             snapshot = options(profile_id, catalog.scope(paths), full)
             if automation is not None:
@@ -297,6 +311,30 @@ def write_phase(job, plan, progress, missing=None, previous=None):
         save(job, progress, removed=removed)
 
 
+def measured_groups(groups, cache, snapshot, activity):
+    # Each group owns distinct rows. Only the coordinator writes SQLite and tags.
+    def measure(entry):
+        group, album = entry
+        if stop.is_set():
+            raise Cancelled
+        if group[0]["state"] != "ready" or catalog.reuse(group, album, cache, snapshot):
+            return [group]
+        batches = analyze(group, album, stop, snapshot)
+        return batches if workers == 1 else list(batches)
+
+    workers = snapshot["workers"]
+    if workers == 1:
+        for entry in groups:
+            activity("Analyzing " + entry[0][0]["path"])
+            yield entry[0], measure(entry)
+        return
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for chunk in batched(groups, workers):
+            activity(f"Analyzing {len(chunk)} groups · " + chunk[0][0][0]["path"])
+            for (group, _), batches in zip(chunk, pool.map(measure, chunk)):
+                yield group, batches
+
+
 def run(job, snapshot, progress, plan=None):
     paths = snapshot["scope"]
     last_update = 0
@@ -331,20 +369,19 @@ def run(job, snapshot, progress, plan=None):
         mutations.invalidate_history(status()["library"], observed, missing)
         invalidate(previous, *catalog.invalidations(groups, observed, previous, missing))
         groups = list(catalog.for_profile(groups, snapshot))
+        progress["new"] = 0
         progress["total"] = sum(len(group) for group, _ in groups)
         began = time()
         last_update = 0
         save(job, progress)
-        for group, album in groups:
+        for group, batches in measured_groups(groups, cache, snapshot, activity):
             if stop.is_set():
                 raise Cancelled
-            activity("Analyzing " + group[0]["path"])
-            batches = [group]
-            if group[0]["state"] == "ready" and not catalog.reuse(group, album, cache, snapshot):
-                batches = analyze(group, album, stop, snapshot)
             saved = 0
             for batch in batches:
                 for row in batch:
+                    if row["selected"] and row["path"] not in previous:
+                        progress["new"] += 1
                     keep_previous(row, previous.get(row["path"]))
                     old = cache.get(row["path"])
                     if (row["state"] == "measured" and catalog.unchanged(row, old)

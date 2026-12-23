@@ -37,12 +37,16 @@ function navigate() {
   window.scrollTo(0, 0);
   if (name === "history") loadHistory();
   if (name === "automations") loadSchedules();
+  if (name === "library" && tableReady) resultTable.redraw(true);
+  if (name === "dashboard" && chart) chart.resize();
 }
 window.addEventListener("hashchange", navigate);
-navigate();
+
+let folderTree;
+let chart;
 
 function selected() {
-  return Array.from(document.querySelectorAll("#folders input:checked"), box => box.value);
+  return folderTree ? folderTree.getSelectedNodes().map(node => decodeURIComponent(node.key.slice(1))) : [];
 }
 
 function controls() {
@@ -53,37 +57,35 @@ function controls() {
   tagControls();
 }
 
-function folder(path) {
-  const node = element("div", "");
-  const box = document.createElement("input");
-  box.type = "checkbox";
-  box.value = path;
-  box.onchange = () => { clearPreview(); controls(); };
-  const label = element("label", "");
-  label.append(box, " " + (path.split("/").pop() || "Entire library"));
-  const branch = document.createElement("details");
-  const caption = element("summary", "Subfolders");
-  const children = element("div", "");
-  branch.append(caption, children);
-  let loaded = false;
-  branch.ontoggle = async () => {
-    if (!branch.open || loaded) return;
-    loaded = true;
-    children.textContent = "Loading…";
-    try {
-      const paths = await api("folders?path=" + encodeURIComponent(path));
-      children.replaceChildren(...paths.map(folder));
-      if (!paths.length) children.textContent = "No subfolders";
-    } catch (error) {
-      children.textContent = error.message + ". Reopen to retry.";
-      loaded = false;
-    }
-  };
-  node.append(label, branch);
-  branch.open = !path;
-  return node;
+function initFolders() {
+  if (folderTree) folderTree.destroy();
+  const folder = path => ({
+    key: "f" + encodeURIComponent(path), title: path.split("/").pop() || "Entire library", lazy: true
+  });
+  const status = byId("folder-status");
+  status.textContent = "";
+  folderTree = new mar10.Wunderbaum({
+    element: byId("folders"), checkbox: true, selectMode: "multi",
+    source: [folder("")],
+    iconMap: {
+      folder: "tree-folder", folderOpen: "tree-folder", folderLazy: "tree-folder", doc: "tree-folder",
+      checkChecked: "tree-checked", checkUnchecked: "tree-empty",
+      expanderExpanded: "tree-open", expanderCollapsed: "tree-expand", expanderLazy: "tree-expand",
+      loading: "tree-loading", error: "tree-error", noData: "tree-empty"
+    },
+    lazyLoad: async ({node}) => {
+      try {
+        const paths = await api("folders?path=" + node.key.slice(1));
+        status.textContent = paths.length ? "" : "No subfolders";
+        return paths.map(folder);
+      } catch (error) {
+        status.textContent = error.message + ". Reopen to retry.";
+        throw error;
+      }
+    },
+    select: () => { clearPreview(); controls(); }
+  });
 }
-byId("folders").append(folder(""));
 
 function dashboard() {
   const valid = rows.filter(r => r.measurement && !r.stale);
@@ -97,9 +99,12 @@ function dashboard() {
     .map(r => r.members[0]));
   const limited = valid.filter(r => (r.preview ?? r.assessment)?.limited ?? (
     r.measurement.limited || (!r.album_stale && r.album_measurement?.limited)));
-  const changes = rows.filter(r => r.preview && Object.values(r.preview.proposals).some(t => t.change !== "same"));
+  const changes = rows.filter(r => r.preview
+    ? Object.values(r.preview.proposals).some(t => t.change !== "same") : r.tag_changes);
   const counts = [
+    ["Catalog entries", rows.length], ["New · latest job", latest.new ?? "—"],
     ["Measured tracks", valid.length], ["Measured albums", albums.size],
+    ["Tag changes · tracks", changes.length],
     ["Tracks at risk", risk.length], ["Albums at risk", albumRisk.size], ["Gain limited", limited.length],
     ["Skipped", rows.filter(r => r.state === "skipped").length],
     ["Errors", rows.filter(r => r.state === "error").length]
@@ -108,7 +113,7 @@ function dashboard() {
     const excluded = rows.filter(r => r.preview.excluded).length;
     const needed = rows.filter(r => r.preview.selected && r.preview.needs_scan).length;
     const deferred = rows.filter(r => r.preview.album_deferred).length;
-    counts.push(["Excluded", excluded], ["Album deferred", deferred], ["Tag changes · tracks", changes.length]);
+    counts.push(["Excluded", excluded], ["Album deferred", deferred]);
     byId("preview-status").textContent = [summary, risk.length + " tracks at risk", albumRisk.size + " albums at risk", limited.length + " limited",
       excluded + " excluded", deferred + " album deferred", changes.length + " tracks need changes",
       needed + " need a scan", "≈ estimates only"].join(" · ");
@@ -127,27 +132,26 @@ function dashboard() {
   const min = values.reduce((a, b) => Math.min(a, b), Infinity);
   const max = values.reduce((a, b) => Math.max(a, b), -Infinity);
   byId("range").textContent = values.length
-    ? "Track mean " + average.toFixed(2) + " · min " + min + " · max " + max + " (finite tracks only)"
+    ? "Average track LUFS " + average.toFixed(2) + " · min " + min + " · max " + max + " (finite tracks only)"
     : "No finite measurements yet";
   const bounds = [-Infinity, -24, -18, -14, -10, Infinity];
   const labels = ["< −24", "−24 to < −18", "−18 to < −14", "−14 to < −10", "≥ −10"];
-  byId("distribution").replaceChildren(...labels.map((label, i) => {
-    const count = values.filter(v => v >= bounds[i] && v < bounds[i + 1]).length;
-    const bar = document.createElement("meter");
-    bar.max = values.length || 1;
-    bar.value = count;
-    bar.setAttribute("aria-label", label + " LUFS");
-    const line = element("div", label, "font-monospace");
-    line.append(bar, String(count));
-    return line;
-  }));
-}
-
-function numbers(m) {
-  if (!m) return ["—", "—", "—"];
-  return [m.lufs === null ? "−∞" : m.lufs.toFixed(2), m.peak.toFixed(6),
-          (m.exact === false ? "≈ " : "") + (m.gain > 0 ? "+" : "") + m.gain.toFixed(2) +
-          (m.limited ? "\nLimited" : m.risk ? "\nAt risk" : m.risk === null ? "\nRisk uncertain" : "")];
+const bins = labels.map((_, i) => values.filter(v => v >= bounds[i] && v < bounds[i + 1]).length);
+  const canvas = byId("histogram");
+  const color = () => document.documentElement.dataset.bsTheme === "dark" ? "#d0cde0" : "#433d54";
+  canvas.setAttribute("aria-label", labels.map((label, i) => label + " LUFS: " + bins[i]).join("; "));
+  if (chart) {
+    chart.data.datasets[0].data = bins;
+    chart.update();
+  } else {
+    chart = new Chart(canvas, {
+      type: "bar",
+      data: {labels, datasets: [{label: "Tracks", data: bins,
+        backgroundColor: ["#647cd9", "#9566db", "#269a81", "#cb872a", "#d95769"]}]},
+      options: {animation: false, maintainAspectRatio: false, plugins: {legend: {display: false}},
+        scales: {x: {ticks: {color}}, y: {beginAtZero: true, ticks: {color, precision: 0}}}}
+    });
+  }
 }
 
 function proposed(p) {
@@ -159,39 +163,6 @@ function proposed(p) {
   return [...lines, ...p.reasons].join("\n") || "No proposal";
 }
 
-function render() {
-  const filter = byId("filter").value.trim().toLowerCase();
-  const body = document.createDocumentFragment();
-  for (const row of rows) {
-    const title = [row.path, row.artist, row.title, row.album].filter(Boolean).join("\n");
-    const status = [row.reused ? "Reused" : row.state, row.reason, row.deferred && "Deferred: " + row.deferred,
-      row.assessment?.excluded && "Excluded in saved scan",
-      row.assessment?.album_deferred && !row.deferred && "Album tags deferred in saved scan",
-      row.stale && "Stale track", row.album_stale && "Stale album",
-      row.measured_job && "Measured in #" + row.measured_job,
-      row.measurement && !row.stale && !row.album && "Independent", !row.selected && "Related member",
-      "Job #" + row.job + (latest.id === row.job ? "" : " · Earlier"),
-      row.profile + " · " + row.target + " LUFS"].filter(Boolean).join("\n");
-    if (!(title + "\n" + status).toLowerCase().includes(filter)) continue;
-    const tr = document.createElement("tr");
-    const tags = row.tags ? tagSummary(row.tags) : "Unavailable";
-    const p = row.preview;
-    const track = numbers(p?.track ?? row.measurement);
-    const album = numbers(p?.album ?? row.album_measurement);
-    if (p ? (!p.selected || !p.track || !previewProfile.track) : row.mode === "album") track[2] = "—";
-    if (p ? !p.album : row.mode === "track") album[2] = "—";
-    const cells = [title, status, ...track, ...album, tags, proposed(p)];
-    for (const text of cells) tr.append(element("td", text));
-    tr.children[1].className = row.state === "error" ? "text-danger" :
-      row.deferred || row.reason || row.stale || row.album_stale ? "text-warning" : "text-success";
-    tr.prepend(selectionCell(row.path));
-    body.append(tr);
-  }
-  byId("matches").textContent = body.childElementCount + " of " + rows.length;
-  byId("results").replaceChildren(body);
-  tagControls();
-}
-byId("filter").oninput = render;
 
 function tagSummary(tags) {
   if (!Object.keys(tags).length) return "Absent";
@@ -241,12 +212,18 @@ function update(job) {
   const first = !latest.state;
   if (!first && latest.library !== job.library) {
     checkedTracks.clear();
-    byId("folders").replaceChildren(folder(""));
+    initFolders();
+    previewProfile = null;
     rows = [];
     render();
     dashboard();
   }
   latest = job;
+  byId("latest-summary").textContent = job.id
+    ? [job.snapshot.operation + " #" + job.id, job.state, job.snapshot.profile,
+       job.measured + " measured", (job.reused ?? 0) + " reused", job.skipped + " skipped",
+       job.verified != null && job.verified + " verified", job.error + " errors"].filter(Boolean).join(" · ")
+    : "No operations yet.";
   byId("identity").textContent = job.library;
   const running = job.state === "running";
   const bar = document.querySelector("progress");
@@ -320,6 +297,9 @@ cancel.onclick = async () => {
     cancel.disabled = false;
   }
 };
+navigate();
+initFolders();
+initResults();
 initProfiles();
 initTagActions();
 const stream = new EventSource("/api/events");

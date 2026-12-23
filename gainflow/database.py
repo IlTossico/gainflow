@@ -1,8 +1,11 @@
+import json
 from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, event, text
+
+from .catalog import READERS
 
 engine = create_engine("sqlite:////config/gainflow.sqlite3", connect_args={"timeout": 5})
 
@@ -25,11 +28,16 @@ def migrate():
             raise RuntimeError("Foreign key check failed")
 
 
-def read_theme():
+def read_settings():
     with engine.connect() as conn:
-        return conn.execute(text("SELECT theme FROM settings WHERE id=1")).scalar_one()
+        row = conn.execute(text("SELECT * FROM settings WHERE id=1")).one()
+        return dict(theme=row.theme, workers=row.workers,
+                    formats=json.loads(row.formats) if row.formats else sorted(READERS))
 
 
-def save_theme(theme):
+def save_settings(theme, workers, formats):
     with engine.begin() as conn:
-        conn.execute(text("UPDATE settings SET theme=:theme WHERE id=1"), {"theme": theme})
+        conn.execute(text("""UPDATE settings SET theme=:theme,
+                     workers=coalesce(:workers, workers), formats=coalesce(:formats, formats)
+                     WHERE id=1"""), dict(theme=theme, workers=workers,
+                                          formats=json.dumps(formats) if formats else None))
