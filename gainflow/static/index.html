@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="/static/gainflow.svg" type="image/svg+xml">
   <title>Library · Gainflow</title>
   <link rel="stylesheet" href="/static/tabler.min.css">
   <link rel="stylesheet" href="/static/tabulator.min.css">
@@ -20,19 +21,22 @@
   <script defer src="/static/library.js"></script>
 </head>
 <body>
-  <main class="container-xl py-4">
-    <header class="d-flex align-items-center justify-content-between mb-4">
-      <strong class="fs-2">Gainflow</strong>
-      <nav class="d-flex flex-wrap gap-3" aria-label="Main">
-        <a href="#dashboard">Dashboard</a>
-        <a href="#library">Library</a>
-        <a href="#profiles">Profiles</a>
-        <a href="#automations">Automations</a>
-        <a href="#history">History</a>
-        <a href="#settings"><img src="/static/settings.svg" width="17" height="17" alt=""> Settings</a>
-      </nav>
-      <span class="font-monospace" id="engine">Checking engine…</span>
-    </header>
+  <aside id="sidebar" aria-label="Gainflow">
+    <div class="brand"><img src="/static/gainflow.svg" width="38" height="38" alt=""><span>Gainflow</span></div>
+    <nav id="navigation" aria-label="Main">
+      <a href="#dashboard"><span>Dashboard</span></a>
+      <a href="#library"><span>Library</span></a>
+      <a href="#profiles"><span>Profiles</span></a>
+      <a href="#automations"><span>Automations</span></a>
+      <a href="#history"><span>History</span></a>
+      <a href="#settings"><span>Settings</span></a>
+    </nav>
+    <footer>
+      <div class="versions">Gainflow 0.1.0<br><span id="engine">Checking engine…</span></div>
+      <button id="collapse" aria-controls="navigation" aria-expanded="true"><span>Collapse sidebar</span></button>
+    </footer>
+  </aside>
+  <main>
     <aside class="card card-body mb-4" aria-label="Latest analysis">
       <div class="d-flex gap-3 align-items-center">
         <strong id="job" role="status">Connecting…</strong>
@@ -40,25 +44,42 @@
       </div>
       <progress class="w-100 my-2" aria-label="Analysis progress" hidden></progress>
       <div id="activity" class="text-secondary font-monospace"></div>
-      <div id="connection" role="status"></div>
-      <div id="notice" role="alert" class="text-danger"></div>
     </aside>
+    <div id="connection" role="status"></div>
+    <div id="notice" role="alert" class="text-danger"></div>
     <section id="dashboard" hidden>
       <h1>Dashboard</h1>
-      <p>Current library · Stale measurements excluded</p>
       <p id="dashboard-profile"></p>
-      <div id="stats" class="row g-2 mb-4"></div>
-      <div class="card card-body">
-        <h2>Track loudness · LUFS</h2>
-        <p id="range"></p>
-        <div id="distribution"><canvas id="histogram" role="img" aria-label="Track distribution"></canvas></div>
+      <dl id="stats" class="panel metrics"></dl>
+      <div class="analysis">
+        <section class="panel">
+          <h2>Loudness distribution</h2>
+          <p id="range"></p>
+          <div class="plot"><canvas id="histogram" role="img"></canvas></div>
+        </section>
+        <section class="panel">
+          <h2>Gain distribution</h2>
+          <p id="gain-reference"></p>
+          <div class="plot"><canvas id="gain-chart" role="img"></canvas></div>
+        </section>
+        <section class="panel">
+          <h2>Library health</h2>
+          <dl id="health"></dl>
+        </section>
       </div>
-      <h2 class="mt-3">Latest operation</h2>
-      <p id="latest-summary" class="font-monospace"></p>
-      <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-primary" href="#library">Open Library</a>
-        <button id="dashboard-apply" class="btn" disabled>Apply selected</button>
+      <div class="composition">
+        <section class="panel"><h2>Analysis coverage</h2><div id="analysis-coverage"></div></section>
+        <section class="panel"><h2>Tag coverage</h2><div id="tag-coverage"></div></section>
+        <section class="panel"><h2>Audio formats</h2><div id="audio-formats"></div></section>
       </div>
+      <div class="scheduling">
+        <section class="panel"><h2>Next automation</h2><div id="next-automation"></div></section>
+        <section class="panel"><h2>Last full scan</h2><div id="last-scan"></div></section>
+      </div>
+      <section class="panel">
+        <h2>Last operation</h2>
+        <div id="latest-summary" role="status"></div>
+      </section>
     </section>
     <section id="library">
       <h1>Library</h1>

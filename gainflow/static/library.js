@@ -24,6 +24,68 @@ async function api(url, options) {
   return data;
 }
 
+const compactScreen = matchMedia("(max-width: 700px)");
+const sidebarButton = byId("collapse");
+function setSidebar(compact) {
+  document.body.classList.toggle("compact", compact);
+  sidebarButton.setAttribute("aria-expanded", String(!compact));
+  sidebarButton.firstElementChild.textContent = compact ? "Expand sidebar" : "Collapse sidebar";
+}
+function restoreSidebar() {
+  let compact = compactScreen.matches;
+  try { compact ||= localStorage.getItem("gainflow.sidebar") === "compact"; } catch {}
+  setSidebar(compact);
+}
+sidebarButton.onclick = () => {
+  const compact = !document.body.classList.contains("compact");
+  setSidebar(compact);
+  if (!compactScreen.matches) {
+    try { localStorage.setItem("gainflow.sidebar", compact ? "compact" : "expanded"); } catch {}
+  }
+};
+byId("navigation").onclick = event => {
+  if (compactScreen.matches && event.target.closest("a")) setSidebar(true);
+};
+compactScreen.onchange = restoreSidebar;
+restoreSidebar();
+
+function metrics(items) {
+  return items.map(([name, value, style = ""]) => {
+    const group = element("div");
+    group.append(element("dt", name), element("dd", value, style));
+    return group;
+  });
+}
+
+function jobStatus(state) {
+  return element("span", state[0].toUpperCase() + state.slice(1), "job-state " + state);
+}
+
+function showOperation(job) {
+  const box = byId("latest-summary");
+  if (!job.id) {
+    box.textContent = "No operations yet.";
+    return;
+  }
+  const fields = element("dl", "", "metrics");
+  fields.append(...metrics([
+    ["Operation", job.snapshot.operation + " #" + job.id, "operation"],
+    ["Processed", job.processed + (job.total == null ? "" : " / " + job.total)],
+    ["Duration", jobDuration(job)], ["Status", ""]
+  ]));
+  fields.lastChild.lastChild.append(jobStatus(job.state));
+  const detail = [job.snapshot.profile, job.new != null && job.new + " new",
+    job.measured + " measured", (job.reused ?? 0) + " reused",
+    job.verified != null && job.verified + " verified", job.skipped + " skipped", job.error + " errors"];
+  box.replaceChildren(fields, element("div", detail.filter(Boolean).join(" · "), "detail"));
+}
+
+function jobDuration(job) {
+  return job.ended ? (job.state === "interrupted" ? "Last checkpoint at " : "") +
+    Math.max(0, job.ended - job.started).toFixed(1) + " s"
+    : job.state === "running" ? "In progress" : "Duration unknown";
+}
+
 function navigate() {
   const views = ["dashboard", "library", "profiles", "automations", "history", "settings"];
   const name = views.find(id => location.hash === "#" + id) || "library";
@@ -38,12 +100,14 @@ function navigate() {
   if (name === "history") loadHistory();
   if (name === "automations") loadSchedules();
   if (name === "library" && tableReady) resultTable.redraw(true);
-  if (name === "dashboard" && chart) chart.resize();
+  if (latest.state && name === "library" && libraryDirty) refresh();
+  if (latest.state && name === "dashboard") loadDashboard();
+  else clearTimeout(activityTimer);
 }
 window.addEventListener("hashchange", navigate);
 
 let folderTree;
-let chart;
+let chart, gainChart;
 
 function selected() {
   return folderTree ? folderTree.getSelectedNodes().map(node => decodeURIComponent(node.key.slice(1))) : [];
@@ -90,71 +154,172 @@ function initFolders() {
   });
 }
 
-function dashboard() {
-  const valid = rows.filter(r => r.measurement && !r.stale);
-  const albums = new Set(valid.filter(r => r.album_measurement && !r.album_stale).map(r => r.members[0]));
-  const summary = previewProfile ? "Preview · " + previewProfile.name + " · " + previewProfile.target + " LUFS · " +
-    previewProfile.clipping : "Saved measurements · Use Preview tags to compare the selected profile.";
-  byId("dashboard-profile").textContent = summary;
-  const risk = valid.filter(r => (r.preview ?? r.assessment)?.risk ?? r.measurement.limited);
-  const albumRisk = new Set(valid.filter(r => r.album_measurement && !r.album_stale &&
-    ((r.preview ?? r.assessment)?.album_risk ?? (!r.preview && r.album_measurement.limited)))
-    .map(r => r.members[0]));
-  const limited = valid.filter(r => (r.preview ?? r.assessment)?.limited ?? (
-    r.measurement.limited || (!r.album_stale && r.album_measurement?.limited)));
-  const changes = rows.filter(r => r.preview
-    ? Object.values(r.preview.proposals).some(t => t.change !== "same") : r.tag_changes);
-  const counts = [
-    ["Catalog entries", rows.length], ["New · latest job", latest.new ?? "—"],
-    ["Measured tracks", valid.length], ["Measured albums", albums.size],
-    ["Tag changes · tracks", changes.length],
-    ["Tracks at risk", risk.length], ["Albums at risk", albumRisk.size], ["Gain limited", limited.length],
-    ["Skipped", rows.filter(r => r.state === "skipped").length],
-    ["Errors", rows.filter(r => r.state === "error").length]
-  ];
-  if (previewProfile) {
-    const excluded = rows.filter(r => r.preview.excluded).length;
-    const needed = rows.filter(r => r.preview.selected && r.preview.needs_scan).length;
-    const deferred = rows.filter(r => r.preview.album_deferred).length;
-    counts.push(["Excluded", excluded], ["Album deferred", deferred]);
-    byId("preview-status").textContent = [summary, risk.length + " tracks at risk", albumRisk.size + " albums at risk", limited.length + " limited",
-      excluded + " excluded", deferred + " album deferred", changes.length + " tracks need changes",
-      needed + " need a scan", "≈ estimates only"].join(" · ");
-  } else {
-    byId("preview-status").textContent = "Showing saved gains. Preview tags to compare a profile without scanning.";
+let summaryData;
+let dashboardRequest = 0;
+let activityRequest = 0;
+let activityTimer;
+let libraryDirty = true;
+
+function percent(count, total) {
+  return total ? Number((100 * count / total).toFixed(1)) + "%" : "N/A";
+}
+
+function coverage(id, title, count, total, detail) {
+  const box = byId(id);
+  const bar = element("progress");
+  bar.max = total || 1;
+  bar.value = count;
+  bar.setAttribute("aria-label", title);
+  box.replaceChildren(element("strong", percent(count, total), "figure-value"),
+    bar, element("div", count + " / " + total + " " + title, "font-monospace"), element("p", detail));
+}
+
+function plot(id, labels, bins, colors) {
+  const canvas = byId(id);
+  const token = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const color = () => token("--secondary");
+  const font = {family: "IBM Plex Mono", size: 13};
+  canvas.setAttribute("aria-label", labels.map((label, i) => label + ": " + bins[i] + " tracks").join("; "));
+  const existing = Chart.getChart(canvas);
+  if (existing) {
+    existing.data.datasets[0].data = bins;
+    existing.update();
+    return existing;
   }
-  byId("stats").replaceChildren(...counts.map(([name, count]) => {
-    const column = element("div", "", "col-6 col-md-4 col-xl-2");
-    const card = element("div", name, "card card-body");
-    card.append(element("strong", count, "fs-1 font-monospace"));
-    column.append(card);
-    return column;
+  return new Chart(canvas, {
+    type: "bar",
+    data: {labels, datasets: [{label: "Tracks", data: bins,
+      backgroundColor: ctx => token(colors[ctx.dataIndex] ?? "--accent"), maxBarThickness: 72}]},
+    options: {animation: false, maintainAspectRatio: false, plugins: {legend: {display: false}},
+      scales: {x: {grid: {display: false}, ticks: {color, font, autoSkip: false, maxRotation: 65}},
+        y: {grid: {color: () => token("--tblr-border-color")}, beginAtZero: true, ticks: {color, font, precision: 0}}}}
+  });
+}
+
+function renderDashboard(data) {
+  const c = data.counts;
+  const total = c.tracks || 0;
+  const analyzed = c.analyzed || 0;
+  const size = total === (c.sized || 0) ? (total ? formatBytes(c.bytes) : "0 B") : "N/A";
+  byId("stats").replaceChildren(...metrics([
+    ["Tracks", total], ["Albums", data.albums], ["Analyzed", analyzed],
+    ["Average LUFS", data.average?.toFixed(2) ?? "N/A"], ["Library size", size]
+  ]));
+  byId("stats").children[1].title = "Measured albums";
+  coverage("analysis-coverage", "analyzed", analyzed, total, (total - analyzed) + " not analyzed");
+  const unknown = total - (c.tagged || 0) - (c.untagged || 0);
+  coverage("tag-coverage", "with recorded tags", c.tagged || 0, total,
+    (c.untagged || 0) + " without · " + unknown + " unknown · Presence only, including partial tags");
+  const formats = Object.entries(data.formats).sort((a, b) => b[1] - a[1]);
+  byId("audio-formats").replaceChildren(...formats.map(([name, count]) => {
+    const row = element("div", "", "format-row");
+    const bar = element("progress");
+    bar.max = total;
+    bar.value = count;
+    bar.setAttribute("aria-label", name);
+    row.append(element("span", name), bar, element("span", count + " · " + percent(count, total), "font-monospace"));
+    return row;
   }));
-  const values = valid.map(r => r.measurement.lufs).filter(Number.isFinite);
-  const average = values.reduce((a, b) => a + b, 0) / values.length;
-  const min = values.reduce((a, b) => Math.min(a, b), Infinity);
-  const max = values.reduce((a, b) => Math.max(a, b), -Infinity);
-  byId("range").textContent = values.length
-    ? "Average track LUFS " + average.toFixed(2) + " · min " + min + " · max " + max + " (finite tracks only)"
-    : "No finite measurements yet";
-  const bounds = [-Infinity, -24, -18, -14, -10, Infinity];
-  const labels = ["< −24", "−24 to < −18", "−18 to < −14", "−14 to < −10", "≥ −10"];
-const bins = labels.map((_, i) => values.filter(v => v >= bounds[i] && v < bounds[i + 1]).length);
-  const canvas = byId("histogram");
-  const color = () => document.documentElement.dataset.bsTheme === "dark" ? "#d0cde0" : "#433d54";
-  canvas.setAttribute("aria-label", labels.map((label, i) => label + " LUFS: " + bins[i]).join("; "));
-  if (chart) {
-    chart.data.datasets[0].data = bins;
-    chart.update();
-  } else {
-    chart = new Chart(canvas, {
-      type: "bar",
-      data: {labels, datasets: [{label: "Tracks", data: bins,
-        backgroundColor: ["#647cd9", "#9566db", "#269a81", "#cb872a", "#d95769"]}]},
-      options: {animation: false, maintainAspectRatio: false, plugins: {legend: {display: false}},
-        scales: {x: {ticks: {color}}, y: {beginAtZero: true, ticks: {color, precision: 0}}}}
-    });
+  if (!total) byId("audio-formats").textContent = "No catalog entries yet.";
+  byId("range").textContent = data.average == null ? "No finite measurements yet" :
+    "LUFS · " + data.minimum + " to " + data.maximum + " · " + data.loudness.reduce((a, b) => a + b) + " finite";
+  chart = plot("histogram", ["< −24", "−24 to <−18", "−18 to <−14", "−14 to <−10", "≥ −10"], data.loudness, []);
+  const ref = data.reference;
+  byId("gain-reference").textContent = data.gains.some(Boolean) ?
+    "Calculated track gain (dB) · " + (ref ? ref[0] + " · " + ref[1] + " LUFS" : "Mixed profiles or targets") :
+    "No calculated track gains yet";
+  gainChart = plot("gain-chart", ["< −3", "−3 to <0", "0", ">0 to 3", "> 3"], data.gains,
+    ["--warning", "--warning", "--secondary", "--accent", "--accent"]);
+  renderHealth(data);
+}
+
+function formatBytes(bytes) {
+  const index = Math.min(4, Math.floor(Math.log2(Math.max(1, bytes)) / 10));
+  return Number((bytes / 1024 ** index).toFixed(2)) + " " + ["B", "KiB", "MiB", "GiB", "TiB"][index];
+}
+
+function renderHealth(data) {
+  const c = data.counts;
+  const h = previewHealth ?? c;
+  byId("dashboard-profile").textContent = (previewHealth ? "Health preview · " + previewProfile.name +
+    " · " + previewProfile.target + " LUFS · " + previewProfile.clipping : "Saved measurements") +
+    " · Stale measurements excluded · Tag status for comparable tracks only";
+  const items = [
+    ["Up to date", h.current || 0, "current"], ["Outdated tags", h.outdated || 0, "outdated"],
+    ["Missing tags", h.missing || 0, "missing"], ["Clipping risk", h.risk || 0, "risk"],
+    ["Albums at risk", h.albumRisk ?? data.albumRisk, "risk"], ["Gain limited", h.limited || 0, "outdated"],
+    ["Skipped", c.skipped || 0, "missing"], ["Errors", c.error || 0, "risk"],
+    ["Tag changes", h.changes ?? ((h.missing || 0) + (h.outdated || 0))]
+  ];
+  if (previewHealth) items.push(["Excluded", h.excluded], ["Album deferred", h.deferred]);
+  byId("health").replaceChildren(...metrics(items));
+}
+
+async function loadDashboard() {
+  const id = ++dashboardRequest;
+  loadActivity();
+  try {
+    const data = summaryData ?? await api("dashboard");
+    if (id !== dashboardRequest) return;
+    summaryData = data;
+    renderDashboard(data);
+  } catch (error) {
+    if (id === dashboardRequest) byId("notice").textContent = error.message;
   }
+}
+
+async function loadActivity() {
+  clearTimeout(activityTimer);
+  const id = ++activityRequest;
+  const next = byId("next-automation");
+  const last = byId("last-scan");
+  try {
+    const {upcoming, enabled, scan} = await api("dashboard/activity");
+    if (id !== activityRequest) return;
+    if (upcoming) {
+      const delay = Date.parse(upcoming.next) - Date.now() + 2000;
+      if (!byId("dashboard").hidden) {
+        activityTimer = setTimeout(loadActivity, Math.min(2147483647, Math.max(30000, delay)));
+      }
+      next.replaceChildren(element("strong", "Automation #" + upcoming.id), jobStatus("pending"),
+        element("div", upcoming.next.replace("T", " "), "font-monospace"),
+        element("p", "Profile · " + (upcoming.profile ?? "Unavailable")));
+    } else next.textContent = enabled ? "Next run unavailable." : "No automations scheduled.";
+    if (scan) {
+      last.replaceChildren(element("strong", "Full scan #" + scan.id), jobStatus(scan.state),
+        element("div", scan.local.replace("T", " "), "font-monospace"),
+        element("p", jobDuration(scan) + " · " + scan.scope.map(path => "/" + path).join(", ")));
+    } else last.textContent = "No full scan in this library’s history.";
+  } catch {
+    if (id === activityRequest) next.textContent = last.textContent = "Activity unavailable.";
+  }
+}
+
+let previewHealth;
+function updatePreviewSummary() {
+  previewHealth = null;
+  if (!previewProfile) {
+    byId("preview-status").textContent = "Showing saved gains. Preview tags to compare a profile without scanning.";
+    return;
+  }
+  const summary = "Preview · " + previewProfile.name + " · " + previewProfile.target + " LUFS · " + previewProfile.clipping;
+  const valid = rows.filter(r => r.measurement && !r.stale);
+  const risk = valid.filter(r => r.preview.risk).length;
+  const albumRisk = new Set(valid.filter(r => r.album_measurement && !r.album_stale && r.preview.album_risk)
+    .map(r => r.members[0])).size;
+  const limited = valid.filter(r => r.preview.limited).length;
+  const excluded = rows.filter(r => r.preview.excluded).length;
+  const needed = rows.filter(r => r.preview.selected && r.preview.needs_scan).length;
+  const deferred = rows.filter(r => r.preview.album_deferred).length;
+  const h = {current: 0, missing: 0, outdated: 0, risk, albumRisk, limited, excluded, deferred};
+  for (const row of valid) {
+    const changes = Object.values(row.preview.proposals).map(p => p.change);
+    if (changes.length) h[changes.includes("absent") ? "missing" : changes.includes("replace") ? "outdated" : "current"]++;
+  }
+  previewHealth = h;
+  byId("preview-status").textContent = [summary, risk + " tracks at risk", albumRisk + " albums at risk", limited + " limited",
+    excluded + " excluded", deferred + " album deferred", (h.missing + h.outdated) + " tracks need changes",
+    needed + " need a scan", "≈ estimates only"].join(" · ");
 }
 
 function proposed(p) {
@@ -182,7 +347,7 @@ function clearPreview() {
   if (!previewProfile) return;
   previewProfile = null;
   for (const row of rows) delete row.preview;
-  dashboard();
+  updatePreviewSummary();
   render();
 }
 
@@ -200,10 +365,12 @@ async function refresh(preview = false) {
     if (preview && (profile !== selectedProfile() || JSON.stringify(folders) !== JSON.stringify(selected())
         || JSON.stringify(paths) !== JSON.stringify([...checkedTracks]))) return;
     previewProfile = preview ? data.profile : null;
+    libraryDirty = false;
     rows = preview ? data.rows : data;
     const available = new Set(rows.map(r => r.path));
     for (const path of checkedTracks) if (!available.has(path)) checkedTracks.delete(path);
-    dashboard();
+    updatePreviewSummary();
+    if (summaryData && !byId("dashboard").hidden) renderHealth(summaryData);
     render();
   } catch (error) {
     byId("notice").textContent = error.message;
@@ -219,17 +386,13 @@ function update(job) {
     previewProfile = null;
     rows = [];
     render();
-    dashboard();
+    updatePreviewSummary();
   }
   latest = job;
-  byId("latest-summary").textContent = job.id
-    ? [job.snapshot.operation + " #" + job.id, job.state, job.snapshot.profile,
-       job.measured + " measured", (job.reused ?? 0) + " reused", job.skipped + " skipped",
-       job.verified != null && job.verified + " verified", job.error + " errors"].filter(Boolean).join(" · ")
-    : "No operations yet.";
+  showOperation(job);
   byId("identity").textContent = job.library;
   const running = job.state === "running";
-  const bar = document.querySelector("progress");
+  const bar = document.querySelector("main > aside progress");
   cancel.hidden = !running;
   bar.hidden = !running;
   controls();
@@ -238,9 +401,12 @@ function update(job) {
     bar.value = job.processed;
   } else bar.removeAttribute("value");
   const percent = job.total ? Math.floor(100 * job.processed / job.total) + "% · " : "";
-  byId("job").textContent = job.id
-    ? (job.snapshot.operation !== "Analyze" ? job.snapshot.operation : job.snapshot.full ? "Full scan" : "Scan") + " #" + job.id + " · " + job.state + " · " + percent + job.processed + "/" + (job.total ?? "?")
-    : "Ready to analyze";
+  const operation = byId("job");
+  if (job.id) {
+    const name = job.snapshot.operation !== "Analyze" ? job.snapshot.operation : job.snapshot.full ? "Full scan" : "Scan";
+    operation.replaceChildren(name + " #" + job.id + " · ", jobStatus(job.state),
+      " · " + percent + job.processed + "/" + (job.total ?? "?"));
+  } else operation.textContent = "Ready to analyze";
   byId("activity").textContent = job.id ? [
     job.snapshot.profile + " · " + job.snapshot.target + " LUFS", job.activity,
     job.verified != null && job.verified + " verified", job.unchanged != null && job.unchanged + " unchanged",
@@ -251,7 +417,17 @@ function update(job) {
     (job.removed ?? 0) + " removed", job.skipped + " skipped", job.error + " errors",
     job.deferred + " deferred", job.eta != null && "ETA " + job.eta + " s"
   ].filter(Boolean).join(" · ") : "";
-  if (first || !running) refresh();
+  if (first || !running) {
+    ++requestId;
+    ++dashboardRequest;
+    summaryData = null;
+    libraryDirty = true;
+    if (!byId("library").hidden) refresh();
+    else {
+      clearPreview();
+      if (!byId("dashboard").hidden) loadDashboard();
+    }
+  }
   if (!byId("history").hidden && (first || !running || job.id !== historyHead?.last_job)) loadHistory();
 }
 

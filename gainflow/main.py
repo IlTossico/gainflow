@@ -1,4 +1,7 @@
 import asyncio
+import json
+from bisect import bisect_right
+from collections import Counter
 import os
 import re
 import subprocess
@@ -7,6 +10,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
+from sqlalchemy import text
 from fastapi import FastAPI, HTTPException
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from fastapi.responses import FileResponse
@@ -197,22 +201,106 @@ def job_status(job: int):
     return result
 
 
+def saved_proposals(row):
+    assessment = row.get("assessment", {})
+    proposals = {}
+    if (row["state"] != "measured" or row["stale"] or not row["selected"]
+            or assessment.get("excluded")):
+        return None
+    if "track" in row["mode"]:
+        compare(row["tags"], proposals, "track", row["measurement"])
+    if ("album" in row["mode"] and row.get("album_measurement")
+            and not row["album_stale"] and not assessment.get("album_deferred")):
+        compare(row["tags"], proposals, "album", row["album_measurement"])
+    return proposals
+
+
 @app.get("/api/results")
 def results():
     rows = jobs.results()
     for row in rows:
-        assessment = row.get("assessment", {})
-        if (row["state"] != "measured" or row["stale"] or not row["selected"]
-                or assessment.get("excluded")):
-            continue
-        proposals = {}
-        if "track" in row["mode"]:
-            compare(row["tags"], proposals, "track", row["measurement"])
-        if ("album" in row["mode"] and row.get("album_measurement")
-                and not row["album_stale"] and not assessment.get("album_deferred")):
-            compare(row["tags"], proposals, "album", row["album_measurement"])
-        row["tag_changes"] = any(p["change"] != "same" for p in proposals.values())
+        proposals = saved_proposals(row)
+        if proposals is not None:
+            row["tag_changes"] = any(p["change"] != "same" for p in proposals.values())
     return rows
+
+
+@app.get("/api/dashboard")
+def dashboard():
+    counts = Counter()
+    formats = Counter()
+    albums, risky_albums, references = set(), set(), set()
+    loudness, gains = [0] * 5, [0] * 5
+    low = high = None
+    total = 0.0
+    for row in jobs.results():
+        counts["tracks"] += 1
+        counts[row["state"]] += 1
+        formats[Path(row["path"]).suffix[1:].upper() or "Unknown"] += 1
+        if row.get("size") is not None:
+            counts["bytes"] += row["size"]
+            counts["sized"] += 1
+        if row.get("tags") is not None:
+            counts["tagged" if row["tags"] else "untagged"] += 1
+        m = row.get("measurement")
+        if not m or row["stale"]:
+            continue
+        counts["analyzed"] += 1
+        assessment = row.get("assessment", {})
+        album = row.get("album_measurement") if not row["album_stale"] else None
+        if album:
+            key = row["members"][0]
+            albums.add(key)
+            if assessment.get("album_risk", album["limited"]):
+                risky_albums.add(key)
+        counts["risk"] += bool(assessment.get("risk", m["limited"]))
+        counts["limited"] += bool(assessment.get("limited", m["limited"] or (album and album["limited"])))
+        proposals = saved_proposals(row)
+        if proposals:
+            changes = {p["change"] for p in proposals.values()}
+            counts["missing" if "absent" in changes else "outdated" if "replace" in changes else "current"] += 1
+        value = m["lufs"]
+        if value is not None:
+            loudness[bisect_right((-24, -18, -14, -10), value)] += 1
+            total += value
+            low = value if low is None else min(low, value)
+            high = value if high is None else max(high, value)
+        gain = m.get("gain")
+        if gain is not None:
+            gains[0 if gain < -3 else 1 if gain < 0 else 2 if gain == 0 else 3 if gain <= 3 else 4] += 1
+            if len(references) < 2:
+                references.add((row["profile"], row["target"]))
+    return dict(counts=counts, formats=formats, albums=len(albums), albumRisk=len(risky_albums),
+                loudness=loudness, gains=gains, minimum=low, maximum=high,
+                average=total / sum(loudness) if sum(loudness) else None,
+                reference=next(iter(references)) if len(references) == 1 else None)
+
+
+@app.get("/api/dashboard/activity")
+def dashboard_activity():
+    with database.engine.connect() as conn:
+        scan = conn.execute(text("""
+            SELECT j.id, j.progress, json_extract(j.snapshot, '$.scope') AS scope
+            FROM jobs j JOIN active_library a ON a.library=j.library
+            WHERE json_extract(j.snapshot, '$.full')=1
+              AND json_extract(j.progress, '$.started') IS NOT NULL
+            ORDER BY j.id DESC LIMIT 1
+        """)).first()
+    last = None
+    if scan:
+        progress = json.loads(scan.progress)
+        last = dict(id=scan.id, state=progress["state"], started=progress["started"],
+                    ended=progress.get("ended"), scope=json.loads(scan.scope),
+                    local=datetime.fromtimestamp(progress["started"], automations.zone or UTC)
+                    .isoformat(timespec="seconds"))
+    schedules = automations.listing()["schedules"]
+    upcoming = min((s for s in schedules if s["current"] and s["enabled"] and s["next"]),
+                   key=lambda s: datetime.fromisoformat(s["next"]), default=None)
+    if upcoming:
+        names = {p["id"]: p["name"] for p in profiles.available()["profiles"]}
+        upcoming = dict(id=upcoming["id"], next=upcoming["next"], profile=names.get(upcoming["profile_id"]))
+    return dict(scan=last, upcoming=upcoming,
+                enabled=any(s["current"] and s["enabled"] for s in schedules))
 
 
 @app.get("/api/events", response_class=EventSourceResponse)

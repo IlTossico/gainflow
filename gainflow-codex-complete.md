@@ -606,6 +606,26 @@ Audit 2026-12-23 — US01–09 and §11 rules 1, 9, 12, 14 covered by T01–03/0
 
 US34 — Updated README, unreleased CHANGELOG, THIRD_PARTY_NOTICES, Compose TZ passthrough and asset byte preservation. AGENTS.md and ignore rules reviewed. LICENSE byte-identical to Debian GPL-3, 21 installed pins and license files checked, rsgain and CRC++ notices, linked Debian versions, FFmpeg license and vendor asset hashes reviewed. JS syntax, pip check and git diff --check passed. No identified critical regression in tested paths. Nonblocking favicon 404. Limitations include full catalog client memory, non-atomic album writes, same-size/mtime blind spot, conservative format gates and temporary local mounts. Manual checks remain on actual Unraid permissions/timezone, large library performance, playback and cross-browser accessibility. Before any binary distribution review the final transitive inventory and assemble corresponding sources. No release or publication. Stop at T09.
 
+### UI phase 1 — Shared layout and Dashboard (Done)
+
+Checkpoint 2026-12-23 — Post-T09 owner-approved presentation update in gainflow/static and THIRD_PARTY_NOTICES.md. Shared sidebar, local Inter and IBM Plex Mono, logo/favicon, semantic job states and read-only Dashboard supersede earlier navigation, font and Dashboard action requirements. Gainflow version follows CHANGELOG manually. Desktop sidebar preference is browser-local. Small screens start collapsed. Albums count measured groups. Comparable tracks with any required field absent count as missing before outdated. Clipping risk is independent.
+
+Rebuilt Compose on 127.0.0.1:8472 using existing synthetic volumes. Owner-authorized temporary Edge DevTools review covered six routes at 320/375/800/1366 px, sidebar toggle and desktop reload, local fonts and SVG, settings Light/Dark saves and reloads (Dark restored), chart colors and Dashboard screenshots. No observed console errors or page overflow. 20 entries, 16 analyzed, 2 measured albums, -22.59 average LUFS. No write workflows or full regression suite exercised. Next step is owner visual review. Stop before page-specific work elsewhere.
+
+### Dashboard startup regression — Completed
+
+Checkpoint 2026-12-23 — Reproduced the exact disabled error and blank panels in isolated Edge by serving pre-redesign tags.js at its original URL against current HTML. Old dashboard-apply bindings also abort initTagActions before EventSource setup. No stale DOM references found in current scripts. Dockerfile now keys local JS/CSS URLs by SHA-256 at build time. Rebuilt on 127.0.0.1:8472. With the same interception enabled, direct Dashboard and navigation from all five pages rendered stats (20 entries, 16 analyzed, 2 albums, -22.59 average over 15 finite values), visible histogram, health (16 missing or incomplete, 1 risk) and completed Analyze #4 (3/3). No console errors observed. Owner browser cache was not inspected. Reload open tabs to obtain updated HTML.
+
+### UI phase 1.1 — Completed
+
+Checkpoint 2026-12-23 — Sidebar sizing and informational Dashboard in static/index.html, app.css, library.js and settings.js. main.py adds read-only dashboard and activity summaries. Aggregate saved results once per refresh on the server using existing catalog observations and comparisons. Full rows load on Library access. Charts use finite saved track LUFS and calculated track gains, independent of written tags. Health follows the active preview when available. Coverage includes partial recorded tags, with unknown observations separate. Missing size yields N/A. No persisted audio duration. Schedules use IDs because names are not stored. Full scans use the explicit full flag and display scope.
+
+Edge and Compose on 127.0.0.1:8472 verified six widths (320–1440), navigation, sidebar persistence, both themes, charts, current completed job and isolated empty catalog. No console errors, catalog download on direct Dashboard, or extra jobs observed. Compared with 20 synthetic entries, 1,682,958 bytes, 16 analyzed, 15 finite LUFS, 14 positive and two zero gains, four partial tag sets and four unknown. Dark restored. No scheduled tasks or full scans in retained history, so only their empty states were exercised. No real library or write workflows tested. Next step is owner review.
+
+### UI phase 1.1 final sizing — Completed
+
+2026-12-23 — Removed duration and its tooltip in library.js. Updated app.css for five equal desktop columns and expanded navigation only. Rebuilt local Compose on 8472. Edge computed styles at 320, 375, 768, 1024 and 1440 px confirmed 260 px expanded, 15 px text and gap, 20 px icons, 44 px rows, 15 px versions. Compact geometry unchanged at 56/40/18 px. Existing responsive grid breakpoints retained with no page overflow. Ready for owner review.
+
 ## 16. Handoff and completion
 
 **Checkpoint procedure** (automatic, no user request):

@@ -28,6 +28,12 @@ COPY --from=build /usr/local/bin/rsgain /usr/local/bin/
 COPY --from=build /src/LICENSE* /usr/local/share/doc/rsgain/
 WORKDIR /app
 COPY gainflow gainflow
+# Give changed scripts and styles new cache keys when rebuilding the UI.
+RUN set -eu; cd gainflow/static; \
+    for asset in *.js *.css; do \
+        digest=$(sha256sum "$asset"); \
+        sed -i "s|/static/$asset\"|/static/$asset?v=${digest%% *}\"|g" index.html; \
+    done
 COPY LICENSE THIRD_PARTY_NOTICES.md requirements.txt ./
 ENV PYTHONDONTWRITEBYTECODE=1
 USER 10001:10001

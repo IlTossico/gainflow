@@ -10,9 +10,6 @@ function tagControls() {
   byId("selection-count").textContent = checkedTracks.size + " checked";
   byId("combined").disabled = byId("analyze").disabled;
   byId("apply").disabled = byId("remove").disabled = busy || !checkedTracks.size || !selectedProfile();
-  byId("dashboard-apply").disabled = byId("apply").disabled;
-  byId("dashboard-apply").textContent = "Apply selected (" + checkedTracks.size + ") · " +
-    (selectedProfile()?.name ?? "Select a profile in Library");
   for (const button of document.querySelectorAll("#operations button")) button.disabled = busy;
 }
 
@@ -70,11 +67,11 @@ async function tagAction(operation, paths, source) {
 function historyCard(job) {
   const s = job.snapshot;
   const card = element("details", "", "card card-body");
-  const duration = job.ended ? (job.state === "interrupted" ? "Last checkpoint at " : "") +
-    Math.max(0, job.ended - job.started).toFixed(1) + " s"
-    : job.state === "running" ? "In progress" : "Duration unknown";
-  card.append(element("summary", ["#" + job.id, s.operation, job.state, s.profile,
-    job.local_start.replace("T", " "), duration, !job.active && "Previous library"].filter(Boolean).join(" · ")));
+  const duration = jobDuration(job);
+  const heading = element("summary", "#" + job.id + " · " + s.operation + " · ");
+  heading.append(jobStatus(job.state), " · " + [s.profile,
+    job.local_start.replace("T", " "), duration, !job.active && "Previous library"].filter(Boolean).join(" · "));
+  card.append(heading);
   const body = element("div", "", "mt-3");
   card.append(body);
   card.ontoggle = async () => {
@@ -183,7 +180,6 @@ function initTagActions() {
   byId("delete-history").onclick = deleteHistory;
   byId("combined").onclick = () => tagAction("Analyze and Apply", selected());
   byId("apply").onclick = () => tagAction("Apply", [...checkedTracks]);
-  byId("dashboard-apply").onclick = byId("apply").onclick;
   byId("remove").onclick = () => tagAction("Remove", [...checkedTracks]);
   byId("select-results").onclick = () => {
     for (const row of activeResults()) checkedTracks.add(row.path);

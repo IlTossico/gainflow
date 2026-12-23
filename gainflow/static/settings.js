@@ -15,6 +15,8 @@ async function settings(options) {
 settings().then(data => {
   engine.textContent = data.engine;
   theme.value = document.documentElement.dataset.bsTheme = data.theme;
+  chart?.update();
+  gainChart?.update();
   workers.value = data.workers;
   for (const ext of data.supported) {
     const label = document.createElement("label");
@@ -50,6 +52,7 @@ form.onsubmit = async event => {
     document.documentElement.dataset.bsTheme = saved.theme;
     clearPreview();
     chart?.update();
+    gainChart?.update();
     message.textContent = "Settings saved.";
   } catch {
     message.textContent = "Save failed. Try again.";

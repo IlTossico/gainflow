@@ -7,7 +7,8 @@ Local Linux amd64 build inventory, 2026-12-23. No image is distributed.
 * Direct media and utility libraries in the checked build include FFmpeg libavcodec61, libavformat61, libavutil59 and libswresample5 (7:7.1.6-0+deb13u1, libavcodec reports GPL version 2 or later), libtag2 2.0.2-2 (LGPL-2.1 or MPL-1.1), libebur128-1 1.2.6-1+b2 (MIT and BSD notices), libinih1 59-1 (BSD-3-Clause) and libfmt10 10.1.1+ds1-4 (MIT with embedded exception). Debian packages resolve at build time. Check /usr/local/share/packages.tsv and /usr/share/doc/*/copyright for the actual versions and component-specific terms in each rebuild.
 * [Tabler core 1.8.5](https://registry.npmjs.org/@tabler/core/-/core-1.8.5.tgz), MIT, CSS only, 772491 bytes, SHA256 b8d8fa356f7b778ae9cb0775cc4933c0158d456215fe92c7c367179403383106. Copyright 2018–2026 The Tabler Authors and codecalm.net Paweł Kuna. See gainflow/static/Tabler-LICENSE.txt. Bootstrap MIT notice retained for derived styles in Bootstrap-LICENSE.txt.
 * Local npm distributions of tabulator-tables 6.7.1, wunderbaum 0.14.1 and chart.js 4.6.3 (including @kurkle/color 0.6.6), MIT. The corresponding *-LICENSE.txt notices are in gainflow/static.
-* Lucide SVGs from lucide-icons/lucide tag 1.92.0, ISC and MIT (lucide-LICENSE.txt). JetBrains Mono Regular from JetBrains/JetBrainsMono tag v2.304, SIL OFL 1.1 (OFL.txt).
+* Lucide SVGs from lucide-icons/lucide tag 1.92.0, ISC and MIT (lucide-LICENSE.txt).
+* Inter variable (Inter Project Authors) and IBM Plex Mono Regular (IBM Corp.), Latin WOFF2 from @fontsource-variable/inter and @fontsource/ibm-plex-mono 5.3.2, SIL OFL 1.1 (inter-OFL.txt and ibm-plex-mono-OFL.txt).
 
 Additional local frontend files, bytes and SHA256
 
@@ -15,7 +16,20 @@ Additional local frontend files, bytes and SHA256
 chart.umd.min.js 222343 aa7281a46b2bee72d57d87f710ff7d4e085b6c44681b0eb79556dd2513c96ea8
 chevron-right.svg 237 2758143d7b2434e4aa7307dfd34405c87909ff4052f21b5f3f40d45224b4f19b
 folder.svg 342 f0d92b94b797a8ab7d4c4ae33c3236c47f64068351b4e14bdb5014ee42898a39
-JetBrainsMono-Regular.woff2 92164 a9cb1cd82332b23a47e3a1239d25d13c86d16c4220695e34b243effa999f45f2
+ban.svg 359 7408ff8509896b5ee3be0871ecf1ba4891ac0b6c9fd65770ef1a8bc68e6dd732
+circle-check.svg 361 9c1c297cc20d43b8f609061421b0766b06740b664fbb5ec1082f42bc479be0dc
+circle-x.svg 372 2fe38b347a0ca6d982454e841459fabb4ad90a6c2c3d5886cf6303d96dad14bd
+clock.svg 347 20ad4c5261d5df6e1815f78fb0feaf05f11912023fe494711accdfd4ffb1f47a
+history.svg 402 b0bc8de905fbc8d5bacb60dd1bbc496ddbaa96fad20b2fe4121a6ca85b8ba16c
+ibm-plex-mono-latin-400-normal.woff2 14648 7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f
+inter-latin-wght-normal.woff2 48368 7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90
+layout-dashboard.svg 503 dbb1bc653a08ab6c4a0b69cedfe36af7adf89d6b6862a3eeedd10dbcb2064721
+library.svg 382 89a1dd1007b3635c7ee31a194890d4c14337b7c26060f11e444d058816c70efb
+loader-circle.svg 335 5bcf142adf8b3cec1bbb704f46371e97aad682b98e3e521aff6f736829cf69c9
+panel-left-close.svg 401 7310be56382ef51212033474218f85f8a94269ac6158b7c3e324288b3bef5dfa
+sliders-horizontal.svg 511 963eb670f19078692eb541e290ba8fc4c13feb70486019e029ea60da5b2a293a
+triangle-alert.svg 430 54702980affde665917773393478154ce77a27447c9d290435b460d33306f5ad
+workflow.svg 430 a9c26005652df98864b4aeafca08833aa88047439e68479d27f3c5d2ff69032e
 settings.svg 586 0ae27fd0f81999229e3127ac96c5b32edfea448e291d509e76212b917551d66b
 square-check.svg 295 7e7683faad24baa43520945a95f6d44028fb862791911b13505c422ccba6e339
 square.svg 261 bd979354f0ab184b95cecf03eedefe40c2dc65830ac6d7e60017b2b25a354acb
@@ -35,4 +49,4 @@ Exact Linux versions and allowed PyPI artifact hashes are in requirements.txt. T
 * PSF-2.0 — typing-extensions
 * GPL-2.0-or-later — Mutagen
 
-Gainflow uses GPL-3.0-only. Mutagen and the linked FFmpeg build permit GPLv3, and Apache-2.0 is compatible with GPLv3. Keep the font under the OFL and retain the separate vendor notices. See the [GNU license list](https://www.gnu.org/licenses/license-list.html) and sections 1, 5 and 6 of LICENSE. Before conveying binaries or images, review the complete transitive inventory for that build, retain required notices and supply applicable corresponding source, including upstream sources, patches, editable sources of minified assets and build instructions. This inventory is not a corresponding-source bundle.
+Gainflow uses GPL-3.0-only. Mutagen and the linked FFmpeg build permit GPLv3, and Apache-2.0 is compatible with GPLv3. Keep the fonts under the OFL and retain the separate vendor notices. See the [GNU license list](https://www.gnu.org/licenses/license-list.html) and sections 1, 5 and 6 of LICENSE. Before conveying binaries or images, review the complete transitive inventory for that build, retain required notices and supply applicable corresponding source, including upstream sources, patches, editable sources of minified assets and build instructions. This inventory is not a corresponding-source bundle.
