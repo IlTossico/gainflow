@@ -1,0 +1,56 @@
+--- a/src/scan.cpp
++++ b/src/scan.cpp
+@@ -231,2 +231,5 @@
+     const AVStream *stream = nullptr;
++    int64_t decoded_samples = 0;
++    int read_status = 0;
++    int audio_streams = 0;
+     if (config.preserve_mtimes) {
+@@ -268,2 +271,12 @@
++    // Reject ambiguous streams and Opus before opening a decoder.
++    for (unsigned i = 0; i < format_ctx->nb_streams; ++i) {
++        const auto *params = format_ctx->streams[i]->codecpar;
++        if (params->codec_type == AVMEDIA_TYPE_AUDIO) {
++            if (params->codec_id == AV_CODEC_ID_OPUS || ++audio_streams > 1) {
++                output_error("Unsupported or ambiguous audio stream");
++                goto end;
++            }
++        }
++    }
+     // Select the best audio stream
+     stream_id = av_find_best_stream(format_ctx, AVMEDIA_TYPE_AUDIO, -1, -1, &codec, 0);
+@@ -421,3 +434,7 @@
+-    while (av_read_frame(format_ctx, packet) == 0) {
++    while ((read_status = av_read_frame(format_ctx, packet)) == 0) {
+         if (packet->stream_index == stream_id) {
++            if (packet->flags & AV_PKT_FLAG_CORRUPT) {
++                output_error("Corrupt audio packet");
++                goto end;
++            }
+             if ((rc = avcodec_send_packet(codec_ctx, packet)) == 0) {
+@@ -430,2 +447,3 @@
++                        decoded_samples += frame->nb_samples;
+                         // Convert audio format with libswresample if necessary
+                         if (swr) {
+@@ -463,8 +481,20 @@
+                 }
+             }
++            if (rc < 0 && rc != AVERROR(EAGAIN) && rc != AVERROR_EOF) {
++                output_error("Audio decode failed");
++                goto end;
++            }
+         }
+         av_packet_unref(packet);
+     }
++    // FLAC STREAMINFO declares an exact sample count when duration is known.
++    if (read_status != AVERROR_EOF || decoded_samples == 0 ||
++        (codec->id == AV_CODEC_ID_FLAC && stream->duration > 0 &&
++         decoded_samples != av_rescale_q(stream->duration, stream->time_base,
++                                        AVRational{1, codec_ctx->sample_rate}))) {
++        output_error("Incomplete audio stream");
++        goto end;
++    }
+-
++
+     // Make sure the progress bar finishes at 100%
+     if (output_progress)

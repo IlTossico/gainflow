@@ -4,17 +4,82 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <title>Settings · Gainflow</title>
+  <title>Library · Gainflow</title>
   <link rel="stylesheet" href="/static/tabler.min.css">
   <link rel="stylesheet" href="/static/app.css">
   <script defer src="/static/settings.js"></script>
+  <script defer src="/static/library.js"></script>
 </head>
 <body>
-  <main class="container py-5">
+  <main class="container-xl py-4">
     <header class="d-flex align-items-center justify-content-between mb-4">
       <strong class="fs-2">Gainflow</strong>
+      <nav class="d-flex gap-3" aria-label="Main">
+        <a href="#dashboard">Dashboard</a>
+        <a href="#library">Library</a>
+        <a href="#settings">Settings</a>
+      </nav>
       <span class="font-monospace" id="engine">Checking engine…</span>
     </header>
+    <aside class="card card-body mb-4" aria-label="Latest analysis">
+      <div class="d-flex gap-3 align-items-center">
+        <strong id="job" role="status">Connecting…</strong>
+        <button id="cancel" class="btn btn-sm ms-auto" hidden>Cancel</button>
+      </div>
+      <progress class="w-100 my-2" aria-label="Analysis progress" hidden></progress>
+      <div id="activity" class="text-secondary font-monospace"></div>
+      <div id="connection" role="status"></div>
+      <div id="notice" role="alert" class="text-danger"></div>
+    </aside>
+    <section id="dashboard" hidden>
+      <h1>Dashboard</h1>
+      <p>Current library · Stale measurements excluded</p>
+      <div id="stats" class="row g-2 mb-4"></div>
+      <div class="card card-body">
+        <h2>Track loudness · LUFS</h2>
+        <p id="range"></p>
+        <div id="distribution"></div>
+      </div>
+      <a class="btn btn-primary mt-3" href="#library">Open Library</a>
+    </section>
+    <section id="library">
+      <h1>Library</h1>
+      <div class="row g-3 mb-4">
+        <div class="col-md-5">
+          <fieldset class="card card-body h-100">
+            <legend class="h3">Folders</legend>
+            <div id="folders"></div>
+          </fieldset>
+        </div>
+        <div class="col-md-7">
+          <div class="card card-body h-100 align-items-start">
+            <h2>ReplayGain 2.0</h2>
+            <p class="font-monospace">−18 LUFS · Sample peak · Prevent clipping</p>
+            <p>Track gain adjusts each song independently. Album gain preserves relative loudness across a complete release.</p>
+            <p>Read-only analysis includes related discs when needed. No tags or audio are changed.</p>
+            <p>Scan reuses unchanged measurements. Full scan measures the selection again.</p>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-primary" id="analyze" disabled>Scan</button>
+              <button type="button" class="btn" id="full" disabled>Full scan</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-3 flex-wrap mb-2">
+        <h2 class="m-0">Saved results</h2>
+        <input id="filter" type="search" class="form-control" aria-label="Filter results" placeholder="Filter by path, album or status">
+        <span id="matches" class="text-secondary"></span>
+      </div>
+      <p>Freshness is checked when scanned. Stale values are for reference only. Peaks are linear. Gains are proposed values in dB.</p>
+      <div class="card table-responsive" tabindex="0" aria-label="Analysis results">
+        <table class="table table-vcenter mb-0">
+          <thead><tr><th>Path / metadata</th><th>Status</th><th>Track LUFS</th><th>Peak</th>
+          <th>Track gain</th><th>Album LUFS</th><th>Album peak</th><th>Album gain</th><th>Existing tags</th></tr></thead>
+          <tbody id="results"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="settings" hidden>
     <h1>Settings</h1>
     <form class="card card-body">
       <label class="form-label" for="theme">Theme</label>
@@ -27,6 +92,17 @@
         <span role="status"></span>
       </div>
     </form>
+    <div class="card card-body mt-4">
+      <h2>Music library</h2>
+      <p id="identity" class="font-monospace text-break"></p>
+      <p>Clear saved analysis to rebuild it on the next scan. Music, settings and job history are preserved.</p>
+      <button id="clear" class="btn align-self-start" disabled>Clear analysis database</button>
+      <hr>
+      <p>After mounting a different collection at /music, replace the library before scanning. This starts a new identity and isolates previous results and history. Gainflow cannot reliably detect a replacement at the same path.</p>
+      <button id="replace" class="btn btn-outline-danger align-self-start" disabled>Replace library</button>
+      <p id="maintenance" class="mt-2 mb-0" role="status"></p>
+    </div>
+    </section>
   </main>
 </body>
 </html>

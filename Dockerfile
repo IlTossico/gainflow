@@ -6,8 +6,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libavutil-dev libswresample-dev libtag1-dev libebur128-dev libinih-dev libfmt-dev
 ADD --checksum=sha256:0c590fa8ecd084e181dca6d4776f29d532d36c53cb8fde56f87f1270ce45a3cd https://github.com/complexlogic/rsgain/releases/download/v3.8/rsgain-3.8-source.tar.xz /tmp/src.tar.xz
 WORKDIR /src
+COPY rsgain-read.patch /tmp/
 # Trixie's TagLib 2.0.2 lacks the optional Matroska feature header.
 RUN tar -xJf /tmp/src.tar.xz --strip-components=1 && \
+    patch -p1 --fuzz=0 < /tmp/rsgain-read.patch && \
     sed -i '/^#include <taglib\/taglib_config.h>$/c\#if __has_include(<taglib/taglib_config.h>)\n#include <taglib/taglib_config.h>\n#endif' src/rsgain.hpp && \
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && \
     cmake --build build -j2 && cmake --install build && \

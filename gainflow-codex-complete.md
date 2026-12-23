@@ -412,30 +412,56 @@ Real Custom Mode -s s -O at -18 LUFS, 0 dB ceiling, 13 synthetic files generated
 Burst WAV -21.05 LUFS, peak 0.999756, gain +3.05 N with -c n, 0.00 Y with -c a. FLAC -21.07 LUFS, +3.07 N. Pair Album -21.06 LUFS, +3.06 N → 0.00 Y. Burst -t -d True peak 1.000595, -0.01 Y (a), 0.00 Y (p). All SHA256 unchanged, no sidecars. Removed synthetic files and temporary helpers. Left gainflow-gainflow-1 running on 127.0.0.1:8472 with empty music and persistent config under %TEMP%\gainflow-t01-23dec-8a3c for manual review. Stop here per owner. T02 untouched.
 
 ### T02 — Browse and analyze a selected library
-Blocked by: T01. Status: Pending.
+Blocked by: T01. Status: Completed.
 Stories: US03, US04, US10–US11 (initial grouping), US16 (initial display), US21–US23 (initial results), US25–US26 (basic progress/cancel).
 
 What to build: the owner browses a folder tree, selects one or more folders or the whole music root and runs a real read-only Analyze job with the default profile. See its progress and results in Library and a compact Dashboard; no write actions enabled. Follow §§3–7, 11–14.
 
 Acceptance:
-- [ ] Root containment, deduplicated selections and supported codec checks prevent unsafe or duplicate processing; Opus skipped and reported.
-- [ ] Discrete/album measurements are returned from the real engine; no falsely complete album result.
-- [ ] Measured values, proposed and existing tags (absent where appropriate), corrupt/unsupported/error states and counts are visible and persisted.
-- [ ] Analysis leaves fixture music content and metadata unchanged; errors do not stop unrelated eligible tracks.
-- [ ] Progress visible across navigation, cancellation preserves completed valid results, and browser disconnect does not cancel the job.
+- [x] Root containment, deduplicated selections and supported codec checks prevent unsafe or duplicate processing; Opus skipped and reported.
+- [x] Discrete/album measurements are returned from the real engine; no falsely complete album result.
+- [x] Measured values, proposed and existing tags (absent where appropriate), corrupt/unsupported/error states and counts are visible and persisted.
+- [x] Analysis leaves fixture music content and metadata unchanged; errors do not stop unrelated eligible tracks.
+- [x] Progress visible across navigation, cancellation preserves completed valid results, and browser disconnect does not cancel the job.
+
+Checkpoint 2026-12-23 — Resumed from T01. Implement only read-only Analyze, initial grouping, persistent job/results, Library and compact Dashboard. Use approved stack and disposable Docker data.
+
+Checkpoint 2026-12-23 — Baseline GET /api/folders returned 404. Added catalog.py and analysis.py. With disposable FFmpeg fixtures in Docker, verified rsgain reads descriptor-backed aliases, FLAC -21.76 LUFS/+3.76 dB vs existing +1.50. Silent album engine output has infinite gain, defer it. Next migration, jobs, API and UI.
+
+Checkpoint 2026-12-23 — Added revision 0002, jobs.py and API routes. Docker disposable config, POST overlapping Demo scopes yielded 17 unique rows (13 measured, 3 skipped Opus including Ogg and MP4, 1 corrupt, 1 album deferred); /api/events served JSON snapshot with no-cache and buffering disabled. Next UI, safety and cancellation checks.
+
+Checkpoint 2026-12-23 — Library, Dashboard and shared SSE controls added; node --check passed. Docker API rejected traversal, absolute paths and symlink escape (400), overlapping jobs (409). Cancelled at 35/120 with 35 saved, subsequent job completed 120/120 after client disconnect. Two SSE readers, fresh snapshots and idle ping observed. CD1 alone expanded to CD2, duplicate song.flac basenames mapped in order, Album -24.50 LUFS/+6.50 dB. Demo aggregate SHA256 unchanged. Next tighten ambiguous groups and confirm final image.
+
+Checkpoint 2026-12-23 — Additional disposable checks: unsafe link, renamed Opus, chained Vorbis/Opus Ogg, unavailable folder and missing CD2 deferred or rejected; leading hyphen and space accepted. Found truncated FLAC with valid header reported as silence by stock rsgain despite no usable decode. Next guard decoded sample count/errors in pinned source and rerun.
+
+Checkpoint 2026-12-23 — T02 completed. Dockerfile applies rsgain-read.patch to pinned 3.8 (gainflow-read-1). Rejects ambiguous/Opus streams, decoder errors, empty decode and FLAC declared sample count mismatch. Reproduced and fixed both 10,000 and 30,000 byte truncations while genuine silent FLAC retained zero gain. No claim to detect every malformed bitstream. Docker Compose migration from 0001, job and 17 outcomes survived restart. Final build reanalyzed overlapping Demo selections as one scope: 13 measured, 3 Opus skipped (.opus, .ogg, .mp4), 1 intentional corrupt FLAC error, 1 deferred album member, burst peak 0.999756 limited to 0 dB. Aggregate SHA256 4c13cbe214f5058416a2a926785b84c7d97f88443b560d81149031fad1d13a03 identical before/after, no sidecars. No owner music accessed.
+
+Verification scope: actual HTTP responses, SSE disconnection/reconnection, served markup and JS review (shared progress outside all views, single EventSource), JS syntax and Docker checks; visual/keyboard review in browser remains manual. Initial native tree, table/filter and distribution for T02 only. Analysis uses verified T01 codec subset, conservative deferrals for ambiguous membership, declared missing tracks/discs or known members outside inspected scope. No automatic discovery of unknown distant releases. No incremental scan or writes. Left one local container at http://127.0.0.1:8472 with the approved synthetic Demo tree and results in the T01 temporary mounts. Stop here for owner review. T03 remains pending.
 
 ### T03 — Incremental scans and album consistency
-Blocked by: T02. Status: Pending.
+Blocked by: T02. Status: Completed.
 Stories: US06–US11, US17 (cache), US32.
 
 What to build: the owner can rescan or force a Full scan, get correct changed/stale/missing results and album groupings, explicitly replace the configured library identity, and reset analysis data without losing history or settings.
 
 Acceptance:
-- [ ] Unchanged valid tracks skip measurement; modified/new/unanalysed tracks and affected albums are appropriately analyzed. Full scan confirmation forces remeasurement.
-- [ ] Different releases, multidisc, independent tracks, incomplete/partial selections and unsupported members follow §11, with complete album measurement or explicit deferral.
-- [ ] Renamed/moved files are new tracks; changed/replaced files invalidate their old results. Missing/inaccessible/interrupted scopes do not cause erroneous purge.
-- [ ] Explicit library replacement isolates the old identity and historical operations; cache reset is separate from history, tags, profiles and schedules.
-- [ ] Valid earlier measurements survive failed attempts; stale results are visibly distinguished.
+- [x] Unchanged valid tracks skip measurement; modified/new/unanalysed tracks and affected albums are appropriately analyzed. Full scan confirmation forces remeasurement.
+- [x] Different releases, multidisc, independent tracks, incomplete/partial selections and unsupported members follow §11, with complete album measurement or explicit deferral.
+- [x] Renamed/moved files are new tracks; changed/replaced files invalidate their old results. Missing/inaccessible/interrupted scopes do not cause erroneous purge.
+- [x] Explicit library replacement isolates the old identity and historical operations; cache reset is separate from history, tags, profiles and schedules.
+- [x] Valid earlier measurements survive failed attempts; stale results are visibly distinguished.
+
+Checkpoint 2026-12-23 — Starting T03 only. T02 reads latest historical outcomes as current and always decodes. Separate the disposable catalog from jobs, scope reconciliation and confirmed maintenance. Verify with synthetic Docker copies.
+
+Checkpoint 2026-12-23 — Red: T02 measured all four test tracks twice. Added revision 0003 (active identity and disposable pointers to immutable outcomes), scope planning, cache checks and guarded maintenance API. Docker fresh DB: second scan reused 4/4; mtime-only CD1 edit measured both discs and reused two singles; independent edit measured just one. Unconfirmed full scan HTTP 400, confirmed remeasured 4/4. Next UI and migration, failure, deletion, identity checks.
+
+Checkpoint 2026-12-23 — Docker: distinct MusicBrainz release IDs with identical title and release group stayed separate. A scan expanded a known release across A and B, remeasured after adding/removing a member. Out-of-scope missing single retained. Rename treated as new, corrupt replacement retained previous values marked stale. Cancellation at 7/107 removed nothing. Clear retained identity and job #11; replacement changed identity, retained old #12 and remeasured both tracks. Stale identity rejected (409). Found recovered folder error persisted; next fix and recheck with migration.
+
+Checkpoint 2026-12-23 — Copied 0002 demo DB migration kept 17 results and reused all 13 valid measurements. With rsgain deliberately unavailable in disposable container, failed Full scan on unchanged singles preserved both as current and next scan reused both. Confirmed clear kept light theme and pre-migration job #1. Empty root with prior rows failed closed. Fixed recovered directory diagnostics: CD2 unreadable retained track and album flagged stale, recovery removed error and remeasured both. Added known-release expansion, excluded Opus release handling, Scan/confirmed Full scan and identity-bound maintenance controls. Next final Docker checks.
+
+Checkpoint 2026-12-23 — T03 complete. A known Opus member in a third folder deferred both eligible tracks, including on partial selection. Removing that synthetic member and scanning its directory remeasured the remaining pair. Maintenance during a job returned 409. Final Compose build 9690aa1e1234 running on 127.0.0.1:8472. Demo job #3 retained 17 paths, 13 reused, zero newly measured, three excluded, one intentionally corrupt, one album deferred; same aggregate SHA256 as T02. Temporary test container, FFmpeg and test databases removed. JS syntax, served controls and HTTP checks passed. Browser review left to owner.
+
+Limits: size + mtime cannot detect a change preserving both. Explicit replacement is required for another collection at the same path. A completely empty root with prior rows fails closed to avoid deleting an unavailable library. Group discovery uses inspected folders, adjacent discs and previously known release paths. Cache reset clears only catalog pointers. Job history stays persisted. Profiles, schedules and rollback records do not yet exist to test. No T04 work.
 
 ### T04 — Profiles and gain preview
 Blocked by: T03. Status: Pending.

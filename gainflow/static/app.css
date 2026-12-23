@@ -2,7 +2,26 @@ html[data-bs-theme="dark"] {
   --tblr-body-bg: #101015;
   --tblr-border-color: #363641;
 }
-main.container { max-width: 40rem; }
+#settings { max-width: 40rem; margin: auto; }
+header { flex-wrap: wrap; gap: .75rem; }
+nav a { color: inherit; padding: .5rem 0; }
+nav [aria-current] { color: #7242c7; border-bottom: 2px solid currentColor; }
+[data-bs-theme="dark"] nav [aria-current] { color: #bf9aff; }
+#folders { max-height: 18rem; overflow: auto; }
+#folders details { margin-left: 1.2rem; }
+#folders summary { cursor: pointer; padding: .35rem 0; }
+#folders label { cursor: pointer; margin-left: .4rem; }
+#filter { max-width: 20rem; }
+#results td { font-family: var(--tblr-font-monospace); white-space: pre-line; }
+#results td:first-child, #results td:nth-child(2), #results td:last-child {
+  min-width: 12rem; overflow-wrap: anywhere;
+}
+#results td:first-child { min-width: 16rem; }
+#activity { overflow-wrap: anywhere; }
+progress, input { accent-color: #9364dd; }
+#distribution div { display: grid; grid-template-columns: 7rem 1fr 4rem; gap: 1rem; align-items: center; }
+#distribution meter { width: 100%; }
+[hidden] { display: none !important; }
 header strong { color: #7242c7; }
 [data-bs-theme="dark"] header strong { color: #bf9aff; }
 .btn-primary { background: #6337b6; border-color: #6337b6; color: white; }
