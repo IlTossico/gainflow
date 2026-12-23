@@ -10,7 +10,7 @@ from pathlib import Path
 from .catalog import fingerprint, open_track
 
 HEADER = "Filename\tLoudness (LUFS)\tGain (dB)\tPeak\t Peak (dB)\tPeak Type\tClipping Adjustment?"
-COMMAND = ["rsgain", "custom", "-s", "s", "-l", "-18", "-c", "a", "-m", "0", "-O"]
+COMMAND = ["rsgain", "custom", "-s", "s", "-m", "0", "-O"]
 
 
 class Cancelled(Exception):
@@ -44,7 +44,32 @@ def parse(output, names, album):
     return results
 
 
-def measure(group, album, stop):
+def scan(paths, files, names, album, stop, target, clipping):
+    args = COMMAND + ["-l", str(target), "-c", clipping] + (["-a"] if album else []) + ["--", *paths]
+    with subprocess.Popen(args, pass_fds=[f.fileno() for f in files],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+        deadline = time.monotonic() + 1800
+        try:
+            while True:
+                if stop.is_set():
+                    raise Cancelled
+                if time.monotonic() > deadline:
+                    raise ValueError("rsgain timeout")
+                try:
+                    out, err = proc.communicate(timeout=0.25)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.communicate()
+    if proc.returncode or err.strip():
+        raise ValueError("rsgain reported a decoding error or warning")
+    return parse(out, names, album)
+
+
+def measure(group, album, stop, profile):
     names = [Path(row["path"]).name for row in group]
     with ExitStack() as stack:
         # Keep each verified inode open. The CLI needs a suffix and the original
@@ -62,28 +87,23 @@ def measure(group, album, stop):
             alias.parent.mkdir()
             alias.symlink_to(f"/proc/self/fd/{f.fileno()}")
             paths.append(str(alias))
-        args = COMMAND + (["-a"] if album else []) + ["--", *paths]
-        with subprocess.Popen(args, pass_fds=[f.fileno() for f in files],
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
-            deadline = time.monotonic() + 1800
-            try:
-                while True:
-                    if stop.is_set():
-                        raise Cancelled
-                    if time.monotonic() > deadline:
-                        raise ValueError("rsgain timeout")
-                    try:
-                        out, err = proc.communicate(timeout=0.25)
-                        break
-                    except subprocess.TimeoutExpired:
-                        continue
-            finally:
-                if proc.poll() is None:
-                    proc.kill()
-                    proc.communicate()
-        if proc.returncode or err.strip():
-            raise ValueError("rsgain reported a decoding error or warning")
-        results = parse(out, names, album)
+        target = profile["target"]
+        results = scan(paths, files, names, album, stop, target, "a")
+        # Native adjustment flags remain authoritative even when the displayed
+        # gain rounds to the same number on both sides of the clipping limit.
+        raw = results
+        prevent = profile["clipping"] == "prevent"
+        if not prevent and any(m and m["limited"] for m in results):
+            raw = scan(paths, files, names, album, stop, target, "n")
+        for item, original in zip(results, raw):
+            if item is None and original is None:
+                continue
+            if not item or not original or any(item[k] != original[k] for k in ("peak", "lufs")):
+                raise ValueError("Inconsistent rsgain measurements")
+            risk = item["limited"]
+            item.update(target=target, risk=risk, protected_gain=item["gain"],
+                        raw_gain=None if risk and prevent else original["gain"],
+                        limited=risk and prevent, gain=original["gain"])
         for row in group:
             with open_track(row["path"]) as current:
                 if fingerprint(current) != row["identity"]:
@@ -97,15 +117,15 @@ def measure(group, album, stop):
                     row.update(album_measurement=results[-1], members=[r["path"] for r in group])
 
 
-def analyze(group, album, stop):
+def analyze(group, album, stop, profile):
     try:
-        measure(group, album, stop)
+        measure(group, album, stop, profile)
     except (OSError, ValueError) as exc:
         if album:
             for row in group:
                 if row["selected"]:
                     row["deferred"] = "Album analysis failed"
-                    yield from analyze([row], False, stop)
+                    yield from analyze([row], False, stop, profile)
             return
         group[0].update(state="error", reason=str(exc) if isinstance(exc, ValueError)
                         else "File or engine unavailable")

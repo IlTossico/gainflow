@@ -3,6 +3,10 @@ html[data-bs-theme="dark"] {
   --tblr-border-color: #363641;
 }
 #settings { max-width: 40rem; margin: auto; }
+#profiles { max-width: 48rem; margin: auto; }
+#edit-profile { max-width: 100%; }
+#results td:nth-child(9), #results td:last-child { min-width: 15rem; overflow-wrap: anywhere; }
+#preview-status, #dashboard-profile, #profile-status { overflow-wrap: anywhere; }
 header { flex-wrap: wrap; gap: .75rem; }
 nav a { color: inherit; padding: .5rem 0; }
 nav [aria-current] { color: #7242c7; border-bottom: 2px solid currentColor; }

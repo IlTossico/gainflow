@@ -1,4 +1,4 @@
-const form = document.querySelector("form");
+const form = document.querySelector("#settings form");
 const theme = document.querySelector("#theme");
 const button = form.querySelector("button");
 const message = form.querySelector("[role=status]");

@@ -17,6 +17,8 @@ from mutagen.oggvorbis import OggVorbis
 from mutagen.wave import WAVE
 from mutagen.wavpack import WavPack
 
+from .preview import project
+
 READERS = {".flac": FLAC, ".ogg": OggVorbis, ".mp3": MP3, ".mp2": MP3,
            ".wav": WAVE, ".aiff": AIFF, ".wv": WavPack, ".wma": ASF,
            ".mp4": MP4, ".m4a": MP4}
@@ -457,7 +459,25 @@ def invalidations(groups, observed, previous, missing):
     return stale, albums
 
 
-def reuse(group, album, cache):
+def for_profile(groups, profile):
+    """Keep disabled members in the inventory, never measure a partial album."""
+    for group, album in groups:
+        disabled = [r for r in group if r["state"] == "ready"
+                    and Path(r["path"]).suffix.lower() not in profile["formats"]]
+        if not disabled and (not album or profile["album"]):
+            yield group, album
+            continue
+        for row in group:
+            if not row["selected"]:
+                continue
+            if row in disabled:
+                row.update(state="skipped", reason="Format disabled by profile")
+            elif album and profile["album"]:
+                row["deferred"] = "Album member disabled by profile"
+            yield [row], False
+
+
+def reuse(group, album, cache, profile):
     members = [r["path"] for r in group]
     for row in group:
         old = cache.get(row["path"])
@@ -465,6 +485,10 @@ def reuse(group, album, cache):
             return False
         if album and (old.get("album_stale") or old.get("members") != members
                       or not old.get("album_measurement")):
+            return False
+        if not project(old["measurement"], profile)["exact"]:
+            return False
+        if album and not project(old["album_measurement"], profile)["exact"]:
             return False
         try:
             with open_track(row["path"]) as current:
@@ -474,8 +498,8 @@ def reuse(group, album, cache):
             return False
     for row in group:
         old = cache[row["path"]]
-        row.update(state="measured", reused=True, measurement=old["measurement"],
+        row.update(state="measured", reused=True, measurement=project(old["measurement"], profile),
                    measured_job=old.get("measured_job", old["job"]))
         if album:
-            row.update(members=members, album_measurement=old["album_measurement"])
+            row.update(members=members, album_measurement=project(old["album_measurement"], profile))
     return True

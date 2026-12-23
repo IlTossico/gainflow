@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/static/tabler.min.css">
   <link rel="stylesheet" href="/static/app.css">
   <script defer src="/static/settings.js"></script>
+  <script defer src="/static/profiles.js"></script>
   <script defer src="/static/library.js"></script>
 </head>
 <body>
@@ -17,6 +18,7 @@
       <nav class="d-flex gap-3" aria-label="Main">
         <a href="#dashboard">Dashboard</a>
         <a href="#library">Library</a>
+        <a href="#profiles">Profiles</a>
         <a href="#settings">Settings</a>
       </nav>
       <span class="font-monospace" id="engine">Checking engine…</span>
@@ -34,6 +36,7 @@
     <section id="dashboard" hidden>
       <h1>Dashboard</h1>
       <p>Current library · Stale measurements excluded</p>
+      <p id="dashboard-profile"></p>
       <div id="stats" class="row g-2 mb-4"></div>
       <div class="card card-body">
         <h2>Track loudness · LUFS</h2>
@@ -53,15 +56,21 @@
         </div>
         <div class="col-md-7">
           <div class="card card-body h-100 align-items-start">
-            <h2>ReplayGain 2.0</h2>
-            <p class="font-monospace">−18 LUFS · Sample peak · Prevent clipping</p>
+            <label class="form-label" for="profile">Analysis profile</label>
+            <div class="d-flex align-items-center gap-3 w-100 mb-2">
+              <select id="profile" class="form-select" disabled></select>
+              <a href="#profiles">Manage</a>
+            </div>
+            <p class="font-monospace" id="profile-summary"></p>
             <p>Track gain adjusts each song independently. Album gain preserves relative loudness across a complete release.</p>
             <p>Read-only analysis includes related discs when needed. No tags or audio are changed.</p>
             <p>Scan reuses unchanged measurements. Full scan measures the selection again.</p>
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2">
               <button type="button" class="btn btn-primary" id="analyze" disabled>Scan</button>
               <button type="button" class="btn" id="full" disabled>Full scan</button>
+              <button type="button" class="btn" id="preview" disabled>Preview tags</button>
             </div>
+            <small class="mt-2">Preview uses saved measurements for the checked folders, or each saved scan selection if none are checked.</small>
           </div>
         </div>
       </div>
@@ -70,13 +79,61 @@
         <input id="filter" type="search" class="form-control" aria-label="Filter results" placeholder="Filter by path, album or status">
         <span id="matches" class="text-secondary"></span>
       </div>
-      <p>Freshness is checked when scanned. Stale values are for reference only. Peaks are linear. Gains are proposed values in dB.</p>
+      <p>Freshness is checked when scanned. Stale values are for reference only. Peaks are linear. Gains are in dB.</p>
+      <p id="preview-status" role="status"></p>
       <div class="card table-responsive" tabindex="0" aria-label="Analysis results">
         <table class="table table-vcenter mb-0">
           <thead><tr><th>Path / metadata</th><th>Status</th><th>Track LUFS</th><th>Peak</th>
-          <th>Track gain</th><th>Album LUFS</th><th>Album peak</th><th>Album gain</th><th>Existing tags</th></tr></thead>
+          <th>Track gain</th><th>Album LUFS</th><th>Album peak</th><th>Album gain</th><th>Existing tags</th><th>Tag preview</th></tr></thead>
           <tbody id="results"></tbody>
         </table>
+      </div>
+    </section>
+    <section id="profiles" hidden>
+      <h1>Profiles</h1>
+      <div class="card card-body">
+        <label for="edit-profile" class="form-label">Saved profiles</label>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <select class="form-select w-auto" id="edit-profile"></select>
+          <button type="button" id="new-profile" class="btn">New</button>
+          <button type="button" id="copy-profile" class="btn">Duplicate</button>
+          <button type="button" id="delete-profile" class="btn btn-outline-danger">Delete</button>
+        </div>
+        <form id="profile-form">
+          <div class="row g-3">
+            <div class="col-sm-8">
+              <label class="form-label" for="profile-name">Name</label>
+              <input id="profile-name" class="form-control" maxlength="80" required>
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label" for="target">Target LUFS</label>
+              <input id="target" class="form-control" type="number" step="1" min="-30" max="-5" required>
+            </div>
+          </div>
+          <p class="mt-2">Platform targets are indicative. Apple Music −16 LUFS is an approximation. Actual playback depends on the player.</p>
+          <fieldset>
+            <legend class="form-label">Proposed tags</legend>
+            <label class="me-3"><input type="checkbox" id="track-gain"> Track Gain · independent songs</label>
+            <label><input type="checkbox" id="album-gain"> Album Gain · preserve relative loudness</label>
+          </fieldset>
+          <label for="clipping" class="form-label mt-3">Clipping at 0 dB sample peak</label>
+          <select id="clipping" class="form-select">
+            <option value="prevent">Prevent · limit gain when needed</option>
+            <option value="allow">Allow · keep target gain and report risk</option>
+            <option value="exclude">Exclude · skip at-risk tracks and defer affected album tags</option>
+          </select>
+          <fieldset class="mt-3">
+            <legend class="form-label">Enabled formats · Opus always excluded</legend>
+            <div class="d-flex flex-wrap gap-3" id="formats"></div>
+          </fieldset>
+          <p class="mt-3">Preview proposes replacing conflicting ReplayGain values and filling missing fields. Saving only changes this profile. No files are modified.</p>
+          <div class="d-flex gap-3 align-items-center flex-wrap">
+            <button type="submit" class="btn btn-primary">Save profile</button>
+            <a href="#library">Library</a>
+            <a href="https://github.com/complexlogic/rsgain" rel="noopener noreferrer" target="_blank">rsgain documentation</a>
+          </div>
+        </form>
+        <div class="mt-2" role="status" id="profile-status"></div>
       </div>
     </section>
     <section id="settings" hidden>

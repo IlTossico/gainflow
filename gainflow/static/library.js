@@ -8,6 +8,7 @@ const cancel = byId("cancel");
 let latest = {};
 let rows = [];
 let requestId = 0;
+let previewProfile = null;
 
 function element(tag, text, classes = "") {
   const node = document.createElement(tag);
@@ -24,7 +25,7 @@ async function api(url, options) {
 }
 
 function navigate() {
-  const views = ["dashboard", "library", "settings"];
+  const views = ["dashboard", "library", "profiles", "settings"];
   const name = views.find(id => location.hash === "#" + id) || "library";
   for (const id of views) byId(id).hidden = id !== name;
   for (const link of document.querySelectorAll("nav a")) {
@@ -44,7 +45,8 @@ function selected() {
 
 function controls() {
   const busy = pending || !latest.library || latest.state === "running";
-  analyze.disabled = full.disabled = busy || !selected().length;
+  analyze.disabled = full.disabled = busy || !selected().length || !selectedProfile();
+  byId("preview").disabled = busy || !selectedProfile();
   byId("replace").disabled = byId("clear").disabled = busy;
 }
 
@@ -53,7 +55,7 @@ function folder(path) {
   const box = document.createElement("input");
   box.type = "checkbox";
   box.value = path;
-  box.onchange = controls;
+  box.onchange = () => { clearPreview(); controls(); };
   const label = element("label", "");
   label.append(box, " " + (path.split("/").pop() || "Entire library"));
   const branch = document.createElement("details");
@@ -83,13 +85,33 @@ byId("folders").append(folder(""));
 function dashboard() {
   const valid = rows.filter(r => r.measurement && !r.stale);
   const albums = new Set(valid.filter(r => r.album_measurement && !r.album_stale).map(r => r.members[0]));
-  const limited = valid.filter(r => r.measurement.limited || (!r.album_stale && r.album_measurement?.limited));
+  const summary = previewProfile ? "Preview · " + previewProfile.name + " · " + previewProfile.target + " LUFS · " +
+    previewProfile.clipping : "Saved measurements · Use Preview tags to compare the selected profile.";
+  byId("dashboard-profile").textContent = summary;
+  const risk = valid.filter(r => (r.preview ?? r.assessment)?.risk ?? r.measurement.limited);
+  const albumRisk = new Set(valid.filter(r => r.album_measurement && !r.album_stale &&
+    ((r.preview ?? r.assessment)?.album_risk ?? (!r.preview && r.album_measurement.limited)))
+    .map(r => r.members[0]));
+  const limited = valid.filter(r => (r.preview ?? r.assessment)?.limited ?? (
+    r.measurement.limited || (!r.album_stale && r.album_measurement?.limited)));
+  const changes = rows.filter(r => r.preview && Object.values(r.preview.proposals).some(t => t.change !== "same"));
   const counts = [
     ["Measured tracks", valid.length], ["Measured albums", albums.size],
-    ["Clipping limited", limited.length], ["Deferred tracks", rows.filter(r => r.deferred).length],
+    ["Tracks at risk", risk.length], ["Albums at risk", albumRisk.size], ["Gain limited", limited.length],
     ["Skipped", rows.filter(r => r.state === "skipped").length],
     ["Errors", rows.filter(r => r.state === "error").length]
   ];
+  if (previewProfile) {
+    const excluded = rows.filter(r => r.preview.excluded).length;
+    const needed = rows.filter(r => r.preview.selected && r.preview.needs_scan).length;
+    const deferred = rows.filter(r => r.preview.album_deferred).length;
+    counts.push(["Excluded", excluded], ["Album deferred", deferred], ["Tag changes · tracks", changes.length]);
+    byId("preview-status").textContent = [summary, risk.length + " tracks at risk", albumRisk.size + " albums at risk", limited.length + " limited",
+      excluded + " excluded", deferred + " album deferred", changes.length + " tracks need changes",
+      needed + " need a scan", "≈ estimates only"].join(" · ");
+  } else {
+    byId("preview-status").textContent = "Showing saved gains. Preview tags to compare a profile without scanning.";
+  }
   byId("stats").replaceChildren(...counts.map(([name, count]) => {
     const column = element("div", "", "col-6 col-md-4 col-xl-2");
     const card = element("div", name, "card card-body");
@@ -121,7 +143,17 @@ function dashboard() {
 function numbers(m) {
   if (!m) return ["—", "—", "—"];
   return [m.lufs === null ? "−∞" : m.lufs.toFixed(2), m.peak.toFixed(6),
-          (m.gain > 0 ? "+" : "") + m.gain.toFixed(2) + (m.limited ? "\nLimited" : "")];
+          (m.exact === false ? "≈ " : "") + (m.gain > 0 ? "+" : "") + m.gain.toFixed(2) +
+          (m.limited ? "\nLimited" : m.risk ? "\nAt risk" : m.risk === null ? "\nRisk uncertain" : "")];
+}
+
+function proposed(p) {
+  if (!p) return "—";
+  const lines = Object.entries(p.proposals).map(([field, tag]) =>
+    field.replace("replaygain_", "").replace("_", " ") + " " + tag.value + " · " +
+    (tag.change === "absent" ? "add" : tag.change));
+  if (p.selected && p.needs_scan) lines.push("Scan for exact values");
+  return [...lines, ...p.reasons].join("\n") || "No proposal";
 }
 
 function render() {
@@ -130,14 +162,22 @@ function render() {
   for (const row of rows) {
     const title = [row.path, row.artist, row.title, row.album].filter(Boolean).join("\n");
     const status = [row.reused ? "Reused" : row.state, row.reason, row.deferred && "Deferred: " + row.deferred,
+      row.assessment?.excluded && "Excluded in saved scan",
+      row.assessment?.album_deferred && !row.deferred && "Album tags deferred in saved scan",
       row.stale && "Stale track", row.album_stale && "Stale album",
       row.measured_job && "Measured in #" + row.measured_job,
       row.measurement && !row.stale && !row.album && "Independent", !row.selected && "Related member",
-      "Job #" + row.job + (latest.id === row.job ? "" : " · Earlier")].filter(Boolean).join("\n");
+      "Job #" + row.job + (latest.id === row.job ? "" : " · Earlier"),
+      row.profile + " · " + row.target + " LUFS"].filter(Boolean).join("\n");
     if (!(title + "\n" + status).toLowerCase().includes(filter)) continue;
     const tr = document.createElement("tr");
     const tags = row.tags ? tagSummary(row.tags) : "Unavailable";
-    const cells = [title, status, ...numbers(row.measurement), ...numbers(row.album_measurement), tags];
+    const p = row.preview;
+    const track = numbers(p?.track ?? row.measurement);
+    const album = numbers(p?.album ?? row.album_measurement);
+    if (p ? (!p.selected || !p.track || !previewProfile.track) : row.mode === "album") track[2] = "—";
+    if (p ? !p.album : row.mode === "track") album[2] = "—";
+    const cells = [title, status, ...track, ...album, tags, proposed(p)];
     for (const text of cells) tr.append(element("td", text));
     tr.children[1].className = row.state === "error" ? "text-danger" :
       row.deferred || row.reason || row.stale || row.album_stale ? "text-warning" : "text-success";
@@ -159,18 +199,34 @@ function tagSummary(tags) {
   return lines.join("\n");
 }
 
-async function refresh() {
+function clearPreview() {
+  if (!previewProfile) return;
+  previewProfile = null;
+  for (const row of rows) delete row.preview;
+  dashboard();
+  render();
+}
+
+async function refresh(preview = false) {
   const id = ++requestId;
+  const profile = selectedProfile();
+  const folders = selected();
   try {
-    const data = await api("results");
+    const data = preview ? await api("preview", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({profile_id: profile.id, folders})
+    }) : await api("results");
     if (id !== requestId) return;
-    rows = data;
+    if (preview && (profile !== selectedProfile() || JSON.stringify(folders) !== JSON.stringify(selected()))) return;
+    previewProfile = preview ? data.profile : null;
+    rows = preview ? data.rows : data;
     dashboard();
     render();
   } catch (error) {
     byId("notice").textContent = error.message;
   }
 }
+byId("preview").onclick = () => refresh(true);
 
 function update(job) {
   const first = !latest.state;
@@ -196,7 +252,11 @@ function update(job) {
     ? (job.snapshot.full ? "Full scan" : "Scan") + " #" + job.id + " · " + job.state + " · " + percent + job.processed + "/" + (job.total ?? "?")
     : "Ready to analyze";
   byId("activity").textContent = job.id ? [
-    job.activity, job.measured + " measured", (job.reused ?? 0) + " reused",
+    job.snapshot.profile + " · " + job.snapshot.target + " LUFS", job.activity,
+    job.measured + " measured", (job.reused ?? 0) + " reused",
+    job.risk != null && job.risk + " tracks at risk", job.album_risk != null && job.album_risk + " albums at risk",
+    job.limited != null && job.limited + " limited",
+    job.excluded != null && job.excluded + " excluded",
     (job.removed ?? 0) + " removed", job.skipped + " skipped", job.error + " errors",
     job.deferred + " deferred", job.eta != null && "ETA " + job.eta + " s"
   ].filter(Boolean).join(" · ") : "";
@@ -204,6 +264,7 @@ function update(job) {
 }
 
 async function submit(url, body) {
+  if (url === "jobs") body.profile_id = selectedProfile().id;
   pending = true;
   controls();
   byId("notice").textContent = "";
@@ -247,6 +308,7 @@ cancel.onclick = async () => {
     cancel.disabled = false;
   }
 };
+initProfiles();
 const stream = new EventSource("/api/events");
 stream.onmessage = event => {
   byId("connection").textContent = "";

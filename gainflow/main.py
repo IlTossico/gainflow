@@ -12,7 +12,8 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from . import catalog, database, jobs
+from . import catalog, database, jobs, profiles
+from .preview import preview
 
 static = Path(__file__).with_name("static")
 
@@ -37,6 +38,7 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(profiles.router)
 app.mount("/static", StaticFiles(directory=static))
 
 
@@ -67,6 +69,26 @@ class AnalysisRequest(BaseModel):
     full: StrictBool = False
     confirmed: StrictBool = False
     library: str | None = None
+    profile_id: int | None = Field(default=None, strict=True, gt=0)
+
+
+class PreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    profile_id: int = Field(strict=True, gt=0)
+    folders: list[str] = Field(default_factory=list, max_length=1024)
+
+
+@app.post("/api/preview")
+def proposals(request: PreviewRequest):
+    profile = profiles.get(request.profile_id)
+    try:
+        for path in request.folders:
+            catalog.validate(path)
+    except ValueError:
+        raise HTTPException(400, "Invalid folder")
+    rows = jobs.results()
+    preview(rows, profile, request.folders)
+    return {"profile": profile, "rows": rows}
 
 
 class Maintenance(BaseModel):
@@ -99,7 +121,7 @@ def analyze(request: AnalysisRequest):
     if request.full and not request.confirmed:
         raise HTTPException(400, "Confirm full scan first")
     try:
-        return {"id": jobs.start(request.folders, request.full, request.library)}
+        return {"id": jobs.start(request.folders, request.full, request.library, request.profile_id)}
     except jobs.Busy:
         raise HTTPException(409, "Library changed or another job is running")
     except (ValueError, OSError):

@@ -7,9 +7,10 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
-from . import catalog
+from . import catalog, profiles
 from .analysis import Cancelled, analyze
 from .database import engine
+from .preview import preview, remember_targets
 
 guard = Lock()
 worker = None
@@ -51,10 +52,14 @@ def results(snapshot=None):
     for row in rows:
         item = json.loads(row.result)
         item.update(job=row.job, stale=bool(row.stale), album_stale=bool(row.album_stale))
+        saved = json.loads(row.snapshot)
         if snapshot:
-            saved = json.loads(row.snapshot)
             item["compatible"] = all(saved.get(k) == snapshot[k] for k in
-                ("engine", "build", "target", "peak", "clipping", "ceiling", "mode", "formats"))
+                ("engine", "build", "peak", "ceiling"))
+        else:
+            item["profile"] = saved["profile"]
+            item["target"] = saved["target"]
+            item["mode"] = saved["mode"]
         data.append(item)
     return data
 
@@ -103,7 +108,7 @@ def recover():
         save(job, last)
 
 
-def start(paths, full=False, library=None):
+def start(paths, full=False, library=None, profile_id=None):
     global worker
     with guard:
         if worker and worker.is_alive():
@@ -111,13 +116,16 @@ def start(paths, full=False, library=None):
         paths = catalog.scope(paths)
         if library and status()["library"] != library:
             raise Busy
-        snapshot = dict(scope=paths, profile="ReplayGain 2.0", target=-18, peak="Sample",
-                        clipping="prevent", ceiling=0, mode="track + album", workers=1,
-                        formats=sorted(catalog.READERS), engine="rsgain 3.8", build="gainflow-read-1",
-                        operation="Analyze", full=full)
+        profile = profiles.get(profile_id)
+        mode = " + ".join(k for k in ("track", "album") if profile[k])
+        snapshot = dict(scope=paths, profile=profile.pop("name"), profile_id=profile.pop("id"),
+                        peak="Sample", mono="single", ceiling=0, mode=mode, workers=1,
+                        engine="rsgain 3.8", build="gainflow-read-1",
+                        operation="Analyze", full=full, **profile)
         progress = dict(state="running", started=time(), activity="Listing folders",
                         total=None, processed=0, measured=0, reused=0, removed=0,
-                        skipped=0, error=0, deferred=0, eta=None)
+                        skipped=0, error=0, deferred=0, risk=0, album_risk=0,
+                        limited=0, excluded=0, eta=None)
         with engine.begin() as conn:
             job = conn.execute(text("""
                 INSERT INTO jobs (library, snapshot, progress)
@@ -166,6 +174,9 @@ def keep_previous(row, old):
         if row.get("deferred") == "Album analysis failed" and old.get("album_measurement"):
             row.update(album_measurement=old["album_measurement"], members=old["members"],
                        album_stale=True)
+        elif (not row.get("album_measurement") and old.get("album_measurement")
+              and not old["album_stale"] and old["compatible"] and catalog.unchanged(row, old)):
+            row.update(album_measurement=old["album_measurement"], members=old["members"])
         return
     valid = old["compatible"] and not old["stale"] and catalog.unchanged(row, old)
     if valid:
@@ -201,6 +212,7 @@ def run(job, snapshot, progress):
         if stop.is_set():
             raise Cancelled
         invalidate(previous, *catalog.invalidations(groups, observed, previous, missing))
+        groups = list(catalog.for_profile(groups, snapshot))
         progress["total"] = sum(len(group) for group, _ in groups)
         began = time()
         last_update = 0
@@ -210,14 +222,26 @@ def run(job, snapshot, progress):
                 raise Cancelled
             activity("Analyzing " + group[0]["path"])
             batches = [group]
-            if group[0]["state"] == "ready" and not catalog.reuse(group, album, cache):
-                batches = analyze(group, album, stop)
+            if group[0]["state"] == "ready" and not catalog.reuse(group, album, cache, snapshot):
+                batches = analyze(group, album, stop, snapshot)
             saved = 0
             for batch in batches:
                 for row in batch:
                     keep_previous(row, previous.get(row["path"]))
+                    old = cache.get(row["path"])
+                    if (row["state"] == "measured" and catalog.unchanged(row, old)
+                            and not old["stale"]):
+                        remember_targets(row, old)
+                preview(batch, snapshot)
+                progress["album_risk"] += int(any(r["preview"].get("album_risk") for r in batch))
+                for row in batch:
+                    proposal = row.pop("preview")
+                    row["assessment"] = {k: proposal.get(k, False)
+                                         for k in ("risk", "album_risk", "limited", "excluded", "album_deferred")}
+                    for key in ("risk", "limited", "excluded"):
+                        progress[key] += int(proposal[key])
                     progress["reused" if row.get("reused") else row["state"]] += 1
-                    progress["deferred"] += int("deferred" in row)
+                    progress["deferred"] += int(row["assessment"]["album_deferred"])
                 saved += len(batch)
                 progress["processed"] += len(batch)
                 done = progress["processed"]
@@ -230,7 +254,7 @@ def run(job, snapshot, progress):
         with guard:
             if stop.is_set():
                 raise Cancelled
-            warnings = progress["error"] or progress["skipped"] or progress["deferred"]
+            warnings = progress["error"] or progress["skipped"] or progress["deferred"] or progress["excluded"]
             deleted = sum(previous[p].get("reason") != "Incomplete folder listing" for p in removed)
             progress.update(state="partial" if warnings else "completed", removed=deleted,
                             ended=time(), eta=None,

@@ -464,17 +464,27 @@ Checkpoint 2026-12-23 — T03 complete. A known Opus member in a third folder de
 Limits: size + mtime cannot detect a change preserving both. Explicit replacement is required for another collection at the same path. A completely empty root with prior rows fails closed to avoid deleting an unavailable library. Group discovery uses inspected folders, adjacent discs and previously known release paths. Cache reset clears only catalog pointers. Job history stays persisted. Profiles, schedules and rollback records do not yet exist to test. No T04 work.
 
 ### T04 — Profiles and gain preview
-Blocked by: T03. Status: Pending.
+Blocked by: T03. Status: Completed.
 Stories: US12–US17, US21 (exclusion/risk), US33 (format options).
 
 What to build: the owner selects, creates, edits and duplicates profiles, previews proposed tag values for real measurements, chooses Track/Album Gain and clipping policy, and sees exactly which tags need changes before any writes are enabled.
 
 Acceptance:
-- [ ] Seeded targets, custom profiles, track/album modes, enabled formats (never Opus), overwrite behavior and clipping policy match §§4, 11–12.
-- [ ] Prevent/allow/exclude results use verified engine semantics; the UI differentiates existing, measured, proposed, absent or stale values, and reports risk/target-limiting counts.
-- [ ] Profile edits and configuration changes never start work; active jobs retain immutable snapshots. Valid cached measurements are reused when safe, otherwise only affected groups are analyzed.
-- [ ] Preview is read-only and respects incomplete albums, clipping exclusions and confirmed write scope; write actions remain unavailable until T05.
-- [ ] Profile deletion exists only when unreferenced; integration with actual schedule references is demonstrated in T06 once automations exist.
+- [x] Seeded targets, custom profiles, track/album modes, enabled formats (never Opus), overwrite behavior and clipping policy match §§4, 11–12.
+- [x] Prevent/allow/exclude results use verified engine semantics; the UI differentiates existing, measured, proposed, absent or stale values, and reports risk/target-limiting counts.
+- [x] Profile edits and configuration changes never start work; active jobs retain immutable snapshots. Valid cached measurements are reused when safe, otherwise only affected groups are analyzed.
+- [x] Preview is read-only and respects incomplete albums, clipping exclusions and confirmed write scope; write actions remain unavailable until T05.
+- [x] Profile deletion exists only when unreferenced; integration with actual schedule references is demonstrated in T06 once automations exist.
+
+Checkpoint 2026-12-23 — Resuming T04 only. T03 hardcodes ReplayGain 2.0 and stores rounded TSV. Verify native clipping and cache behavior, profile CRUD, immutable jobs and read-only previews with isolated fixtures.
+
+Checkpoint 2026-12-23 — Baseline /api/profiles returned 404. Added 0004 seed migration, profiles.py, preview.py and snapshot-aware analysis/catalog routes. Migrated copied T03 database in Docker. Native a/n reference Risk album gains 0.00/+3.56 dB, burst 0.00/+3.38, safe +3.76. Prevent API matched native values and correctly distinguished matching existing gain/peak from absent fields. Next UI and policy/cache checks.
+
+Checkpoint 2026-12-23 — Added local Profiles editor, selector and saved-data preview. API checks: invalid target types/range, neither gain, empty/Opus formats and non-replace overwrite rejected (422), duplicate name 409. Edit left job #8 unchanged. Job #9 ran 80/80 at -14 allow (+7.76 dB each) despite edit to -12 exclude and deletion while running. Allow matched raw reference, then exclude reused 2/2, suppressed burst and both album proposals, retained safe Track fields. CD1-only preview deferred album fields. Next refine counts and verify final image.
+
+Checkpoint 2026-12-23 — Final disposable runs: exclude job #14 reported one track and one album at risk, one excluded, both album fields deferred on both members. Prevent reused both and reported two limited. Stored native target pairs reused 2/2 on switches back to -18, -14 and -18 exclude (#17–19). Album-only omitted independent tags, track-only skipped disabled WAV, stale replacement produced no proposal. Created/deleted copy via POST of existing settings. Both Risk hashes and Demo aggregate unchanged. Next build, remove disposable mounts and leave local app running.
+
+Checkpoint 2026-12-23 — T04 completed. Final Docker image 3766d8fbd858 on 127.0.0.1:8472. Migration preserved Demo job #3. Five seeded targets and served Profiles form verified, exact -18 and estimated -16 previews on Orbit left #3 unchanged. Rounded TSV cannot establish every new target or unclamped gain. Estimates are marked ≈ and withheld from exact field proposals until an explicit scan. No album scope expansion for tag proposals. No writes. JS syntax and git diff --check passed. Temporary FFmpeg, copies and test containers removed. Browser interaction remains manual. Schedule references do not exist yet; T06 must use restrictive foreign keys for enabled and disabled automations and exercise deletion conflicts. Stop before T05.
 
 ### T05 — Safe apply, remove and restore
 Blocked by: T04. Status: Pending.
