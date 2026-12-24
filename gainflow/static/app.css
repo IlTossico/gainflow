@@ -169,7 +169,6 @@ main:has(#dashboard:not([hidden])) > aside { display: none; }
   #stats dd { font-size: 19px; }
 }
 :focus-visible, :is(#results, #history-table) .tabulator-col:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-#settings { max-width: 40rem; margin: auto; }
 #history-detail { overflow-wrap: anywhere; }
 #history-detail summary { cursor: pointer; }
 #preview-status, #profile-status, #profile-list { overflow-wrap: anywhere; }
@@ -409,11 +408,11 @@ main:has(#library:not([hidden])) > aside { display: none; }
   .remove-group .hint > div { right: auto; left: -144px; }
 }
 
-/* Profiles, Automations and History */
-main:has(:is(#profiles, #automations, #history):not([hidden])) > aside { display: none; }
-:is(#profiles, #automations, #history) { max-width: 1300px; }
-:is(#profiles, #automations, #history) h2 { font-size: 15px; margin: 0; }
-:is(#profiles, #automations, #history) :is(fieldset, legend) { margin: 0; }
+/* Profiles, Automations, History and Settings */
+main:has(:is(#profiles, #automations, #history, #settings):not([hidden])) > aside { display: none; }
+:is(#profiles, #automations, #history, #settings) { max-width: 1300px; }
+:is(#profiles, #automations, #history, #settings) h2 { font-size: 15px; margin: 0; }
+:is(#profiles, #automations, #history, #settings) :is(fieldset, legend) { margin: 0; }
 .profiles-layout { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 12px; align-items: start; }
 .profile-list-panel { padding: 0; border-radius: var(--tblr-border-radius); }
 :is(#profile-list, #schedules, #history-list) { list-style: none; margin: 0; padding: 0; }
@@ -430,33 +429,35 @@ main:has(:is(#profiles, #automations, #history):not([hidden])) > aside { display
 :is(#profile-form, #schedule-form) .panel { border-radius: var(--tblr-border-radius); }
 .block-title { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .identity-fields { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 12px; }
-:is(#profiles, #automations, #history) .checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
-:is(#profiles, #automations, #history) .checks legend { flex-basis: 100%; }
+:is(#profiles, #automations, #history, #settings) .checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+:is(#profiles, #automations, #history, #settings) .checks legend { flex-basis: 100%; }
 /* Same look as the Library action buttons */
-:is(#profiles, #automations, #history) :is(#new-profile, #save-profile, #copy-profile, #delete-profile, #schedule-new, #schedule-save, #schedule-delete, #refresh-history, #delete-history, #restore-all, #history-cancel) {
+:is(#profiles, #automations, #history, #settings) :is(#new-profile, #save-profile, #copy-profile, #delete-profile, #schedule-new, #schedule-save, #schedule-delete, #refresh-history, #delete-history, #restore-all, #history-cancel, #save-settings, #clear, #replace) {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 39px; padding: 7px 13px; font: 500 14px/1.3 Inter, sans-serif; color: var(--accent); cursor: pointer;
   background: none; border: 1px solid currentColor; border-radius: var(--tblr-border-radius);
 }
-:is(#profiles, #automations, #history) :is(#new-profile, #save-profile, #copy-profile, #delete-profile, #schedule-new, #schedule-save, #schedule-delete, #refresh-history, #delete-history, #restore-all, #history-cancel)::before {
+:is(#profiles, #automations, #history, #settings) :is(#new-profile, #save-profile, #copy-profile, #delete-profile, #schedule-new, #schedule-save, #schedule-delete, #refresh-history, #delete-history, #restore-all, #history-cancel, #save-settings, #clear, #replace)::before {
   content: ""; flex: none; width: 18px; height: 18px; background: currentColor; mask: var(--icon) center / contain no-repeat;
 }
-:is(#profiles, #automations, #history) :is(#new-profile, #save-profile, #copy-profile, #delete-profile, #schedule-new, #schedule-save, #schedule-delete, #refresh-history, #delete-history, #restore-all, #history-cancel):hover:enabled { text-decoration: underline; }
+:is(#profiles, #automations, #history, #settings) :is(#new-profile, #save-profile, #copy-profile, #delete-profile, #schedule-new, #schedule-save, #schedule-delete, #refresh-history, #delete-history, #restore-all, #history-cancel, #save-settings, #clear, #replace):hover:enabled { text-decoration: underline; }
 :is(#new-profile, #schedule-new) { --icon: url(plus.svg); }
-:is(#save-profile, #schedule-save) { --icon: url(save.svg); }
+:is(#save-profile, #schedule-save, #save-settings) { --icon: url(save.svg); }
 #copy-profile { --icon: url(copy.svg); }
+#clear { --icon: url(eraser.svg); }
+#replace { --icon: url(rotate-ccw.svg); }
 :is(#delete-profile, #schedule-delete, #delete-history) { --icon: url(trash-2.svg); }
-:is(#profiles, #automations, #history) :is(#delete-profile, #schedule-delete, #delete-history):enabled { color: var(--error); }
-:is(#profiles, #automations, #history) :is(#new-profile, #save-profile, #copy-profile, #delete-profile, #schedule-new, #schedule-save, #schedule-delete, #refresh-history, #delete-history, #restore-all, #history-cancel):disabled { color: var(--secondary); opacity: .7; cursor: default; }
+:is(#profiles, #automations, #history, #settings) :is(#delete-profile, #schedule-delete, #delete-history, #replace):enabled { color: var(--error); }
+:is(#profiles, #automations, #history, #settings) :is(#new-profile, #save-profile, #copy-profile, #delete-profile, #schedule-new, #schedule-save, #schedule-delete, #refresh-history, #delete-history, #restore-all, #history-cancel, #save-settings, #clear, #replace):disabled { color: var(--secondary); opacity: .7; cursor: default; }
 .profile-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .profile-actions > div { display: flex; gap: 8px; margin-left: auto; }
 .profile-docs { align-self: flex-start; font-size: 13px; color: var(--secondary); }
-:is(#profiles, #automations, #history) .hint { position: relative; }
-:is(#profiles, #automations, #history) .hint summary { display: inline-flex; padding: 3px; cursor: pointer; color: var(--secondary); }
-:is(#profiles, #automations, #history) .hint summary::before {
+:is(#profiles, #automations, #history, #settings) .hint { position: relative; }
+:is(#profiles, #automations, #history, #settings) .hint summary { display: inline-flex; padding: 3px; cursor: pointer; color: var(--secondary); }
+:is(#profiles, #automations, #history, #settings) .hint summary::before {
   content: ""; width: 20px; height: 20px; background: currentColor; mask: var(--icon) center / contain no-repeat;
 }
-:is(#profiles, #automations, #history) .hint > div { left: 0; right: auto; }
+:is(#profiles, #automations, #history, #settings) .hint > div { left: 0; right: auto; }
 .page-heading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .page-heading h1 { margin: 0; }
 #zone { color: var(--secondary); font: 13px/1.45 var(--tblr-font-monospace); }
@@ -512,9 +513,39 @@ label.option { margin: 0; }
 #history-table .text-danger .tabulator-cell { color: var(--error); }
 .tag-difference { color: var(--warning); font-weight: 600; }
 
+.settings-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.settings-column { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.settings-layout .panel { border-radius: var(--tblr-border-radius); }
+.settings-column p { margin-bottom: 12px; }
+.settings-column .hint p { margin: 0; }
+.settings-column > p { margin: 0; }
+.settings-column > p:empty { display: none; }
+.format-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.format-grid label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 10px; border: var(--line); border-radius: var(--tblr-border-radius); cursor: pointer; }
+.format-grid label:has(:checked) { border-color: var(--accent); background: var(--highlight); }
+.settings-save { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 20px; padding-top: 16px; border-top: var(--line); }
+
 @media (max-width: 900px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); }
   .profiles-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 500px) {
   .identity-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.danger-panel { border-color: var(--error); }
+.effects { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 14px; }
+.effects dt { font-weight: 600; }
+.effects dd { margin: 0; }
+.confirm-row { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+#moved { width: min(520px, calc(100vw - 32px)); padding: 20px; background: var(--surface); color: var(--tblr-body-color); border: var(--line); border-radius: var(--tblr-border-radius); }
+#moved::backdrop { background: rgb(0 0 0 / .6); }
+#moved > p { margin: 14px 0 10px; }
+#moved button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 39px; padding: 7px 13px; cursor: pointer;
+  font: 500 14px/1.3 Inter, sans-serif; color: var(--accent); background: none; border: 1px solid currentColor; border-radius: var(--tblr-border-radius);
+}
+#moved button::before { content: ""; width: 18px; height: 18px; background: currentColor; mask: var(--icon) center / contain no-repeat; }
+#moved #moved-replace { --icon: url(rotate-ccw.svg); color: var(--error); }
+#moved #moved-keep { --icon: url(library.svg); }
+#moved button:disabled { color: var(--secondary); opacity: .7; cursor: default; }

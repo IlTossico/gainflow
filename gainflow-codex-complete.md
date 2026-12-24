@@ -6,7 +6,7 @@ Implement Gainflow v0.1.0 in the current local repository (initialize the projec
 
 v0.1.0 tickets T01–T09 are complete (§15). Current work is the UI redesign, one page per session; decisions and checks per page are in the `### UI phase` entries before §16. For UI work read this block, the `AGENTS.md` rules, the entries for the pages involved and §16.
 
-**Pages:** Dashboard and Library are final: ask the owner before changing them. Profiles and Automations are done and committed. History is implemented, uncommitted, awaiting owner review. **Settings is next.**
+**Pages:** Dashboard and Library are final: ask the owner before changing them. Profiles, Automations and History are done and committed. Settings is committed; its startup dialog and checkboxes have no browser test.
 
 **Owner's UI rules**
 - Grill first (`mattpocock-skills:grilling`), implement after confirmation.
@@ -719,6 +719,19 @@ Focused Edge checks on rebuilt Compose confirmed all twelve default columns at 1
 - Owner decisions: job list left with the newest selected, detail right in "Summary", "Settings used" and "Files" blocks (zero counts hidden); full-width progress panel above the tabs, independent from the selected job, always visible with the last operation and Cancel; a single "Restore" button with the selected count beside it, file search, before → after tag values (decoded server-side in `GET /api/history/{job}`) with the gain difference highlighted, file-name search beside the "Files" title; files shown in a virtualized Tabulator table styled like Library (LUFS, track/album gain before → after and difference, header checkbox for listed files; peaks not shown); test applies on the synthetic `Tag-check` files created jobs #5 (-18 LUFS) and #6 (-14 LUFS) (eligible files checked by default, locked checks for jobs without writes) in its own "Restore" block below "Files", disabled with a reason when nothing is eligible; "Jobs" / "Automation events" tabs; Refresh and Delete all beside the title, restore rules in "?"; job banner removed.
 - Files: `index.html`, `tags.js`, `app.css`, `main.py`, `tag_fields.py`, `library.js` (`showFeedback` now also renders the History panel; Library behavior intended unchanged).
 - Checks: `node --check`, `git diff --check`, Compose rebuild, HTTP 200. No browser or functional test; restore not exercised. Visual review is the owner's.
+
+### UI phase 6 — Settings (committed)
+
+- Owner decisions: left-aligned, max 1300 px, no job banner; two columns ("Scanning" with threads and format tiles; "Music library" and "Replace library" blocks); explicit Save enabled only on changes, unsaved-changes warning on reload/close as in Profiles; notes and Library ID in "?" popovers; theme only from the sidebar; busy note while a job runs; no new settings or backend changes.
+- Files: `index.html`, `settings.js`, `app.css`, `library.js` (busy note only; Library behavior intended unchanged).
+- Checks: `node --check`, `git diff --check`, Compose rebuild, HTTP 200 and `GET /api/settings`. No browser or functional test; save, clear and replace not exercised.
+
+Owner review follow-up (2026-12-24):
+- Fixed a phase 6 regression: `settings.js` redeclared names from `profiles.js`, so no page received job state.
+- Analysis threads label and input limit follow the host CPU count (max 32); Save separated by a line.
+- Owner request: startup dialog when the host music path changes (Replace library or Keep current library). `compose.yaml` passes `MUSIC_DIR` as `MUSIC_SOURCE`, stored by migration 0008; without that variable there is no detection, and different content at the same path is not detected. Scheduled automations are not blocked while the dialog is unanswered.
+- Owner request: Clear and Replace require a "Yes" checkbox (replaces the browser confirm), with "Removes / Keeps" lists.
+- Checks: concatenated script syntax check, `git diff --check`, Compose rebuild. Disposable container: path change detected, clear keeps the warning, keep and replace dismiss it. No browser test.
 
 ## 16. Handoff and completion
 

@@ -163,7 +163,9 @@ function controls() {
   byId("again").hidden = busy || !applyPaths.length;
   byId("preview-info").hidden = busy || !scoped || !selectedProfile() || libraryDirty;
   byId("apply-saved").disabled = busy || !previewProfile || !scoped;
-  byId("replace").disabled = byId("clear").disabled = busy;
+  for (const id of ["clear", "replace", "moved-replace"]) byId(id).disabled = busy || !byId(id.replace("-replace", "") + "-yes").checked;
+  byId("moved-keep").disabled = busy;
+  byId("busy-note").hidden = !running;
   tagControls();
 }
 
@@ -651,25 +653,27 @@ async function submit(url, body) {
       body: JSON.stringify({...body, library: latest.library})});
     if (url === "jobs" && version === contextVersion) analysisTicket = {id: submitted.id, version};
     update(await api("jobs/latest"));
-    if (body.action) byId("maintenance").textContent = body.action === "clear"
+    if (body.action && body.action !== "keep") byId("maintenance").textContent = body.action === "clear"
       ? "Analysis cleared. Job history preserved." : "New library ready. Select folders in Library.";
+    return true;
   } catch (error) {
-    byId("notice").textContent = error.message;
+    byId("notice").textContent = byId("moved-status").textContent = error.message;
   } finally {
     pending = false;
     controls();
   }
 }
-byId("clear").onclick = () => {
-  if (confirm("Clear all saved library analysis? Music, settings and job history will be kept.")) {
-    submit("library", {action: "clear", confirmed: true});
-  }
-};
-byId("replace").onclick = () => {
-  if (confirm("Have you mounted a different music collection? Start a new library identity and clear current results? Previous jobs stay linked to the old library.")) {
-    submit("library", {action: "replace", confirmed: true});
-  }
-};
+async function maintain(action) {
+  if (!await submit("library", {action, confirmed: true})) return;
+  for (const id of ["clear-yes", "replace-yes", "moved-yes"]) byId(id).checked = false;
+  if (action !== "clear") byId("moved").close();
+  controls();
+}
+for (const id of ["clear-yes", "replace-yes", "moved-yes"]) byId(id).onchange = controls;
+byId("clear").onclick = () => maintain("clear");
+byId("replace").onclick = byId("moved-replace").onclick = () => maintain("replace");
+byId("moved-keep").onclick = () => maintain("keep");
+byId("moved").oncancel = event => event.preventDefault();
 async function cancelOperation() {
   if (latest.state !== "running" || cancelling === latest.id) return;
   const jobId = latest.id;

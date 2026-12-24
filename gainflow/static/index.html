@@ -349,36 +349,92 @@
       </div>
     </section>
     <section id="settings" hidden>
-    <h1>Settings</h1>
-    <form class="card card-body">
-      <label class="form-label" for="theme">Theme</label>
-      <select class="form-select" id="theme" disabled>
-        <option value="dark">Dark</option>
-        <option value="light">Light</option>
-      </select>
-      <label class="form-label mt-3" for="workers">Analysis threads (1–32)</label>
-      <input id="workers" class="form-control" type="number" min="1" max="32" required disabled>
-      <fieldset class="mt-3">
-        <legend class="h3">Enabled formats</legend>
-        <p>Scans and tag actions use formats enabled here and in the profile. Opus is always excluded. Restore uses the original operation.</p>
-        <div id="global-formats" class="d-flex flex-wrap gap-3"></div>
-      </fieldset>
-      <div class="d-flex align-items-center gap-3 mt-4">
-        <button class="btn btn-primary" disabled>Save settings</button>
-        <span role="status"></span>
+      <h1>Settings</h1>
+      <div class="settings-layout">
+        <form class="panel">
+          <div class="block-title">
+            <h2>Scanning</h2>
+            <details class="hint">
+              <summary aria-label="Scanning help"></summary>
+              <div>
+                <h3>Formats</h3><p>Scans and tag actions use formats enabled here and in the profile.</p>
+                <h3>Opus</h3><p>Always excluded.</p>
+                <h3>Restore</h3><p>Uses the original operation.</p>
+              </div>
+            </details>
+          </div>
+          <label class="form-label" for="workers">Analysis threads (1–<span id="thread-limit">32</span>)</label>
+          <input id="workers" class="form-control" type="number" min="1" max="32" required disabled>
+          <fieldset class="mt-3">
+            <legend class="form-label">Enabled formats</legend>
+            <div id="global-formats" class="format-grid"></div>
+          </fieldset>
+          <div class="settings-save">
+            <button type="submit" id="save-settings" disabled>Save settings</button>
+            <span role="status"></span>
+          </div>
+        </form>
+        <div class="settings-column">
+          <section class="panel">
+            <div class="block-title">
+              <h2>Clear analysis</h2>
+              <details class="hint">
+                <summary aria-label="Clear analysis help"></summary>
+                <div>
+                  <h3>When to use it</h3><p>To measure the same music again from scratch. The next scan rebuilds the results.</p>
+                </div>
+              </details>
+            </div>
+            <dl class="effects">
+              <dt class="text-danger">Removes</dt><dd>Saved analysis results shown in Library and Dashboard.</dd>
+              <dt>Keeps</dt><dd>History and Restore, automations, profiles, settings and music files.</dd>
+            </dl>
+            <div class="confirm-row">
+              <label class="option"><input type="checkbox" id="clear-yes"> Yes</label>
+              <button type="button" id="clear" disabled>Clear analysis database</button>
+            </div>
+          </section>
+          <section class="panel danger-panel">
+            <div class="block-title">
+              <h2>Replace library</h2>
+              <details class="hint">
+                <summary aria-label="Replace library help"></summary>
+                <div>
+                  <h3>When to use it</h3><p>After mounting a different collection at /music.</p>
+                  <h3>Same path</h3><p>A different collection at the same path is not detected.</p>
+                  <h3>Library ID</h3><p id="identity" class="font-monospace text-break"></p>
+                </div>
+              </details>
+            </div>
+            <dl class="effects">
+              <dt class="text-danger">Removes</dt><dd>Saved analysis results, Restore for every past job, and automations stop running.</dd>
+              <dt>Keeps</dt><dd>History (read only), profiles, settings and music files.</dd>
+            </dl>
+            <div class="confirm-row">
+              <label class="option"><input type="checkbox" id="replace-yes"> Yes</label>
+              <button type="button" id="replace" disabled>Replace library</button>
+            </div>
+          </section>
+          <p id="busy-note" class="text-secondary" role="status" hidden>Unavailable while a job is running.</p>
+          <p id="maintenance" role="status"></p>
+        </div>
       </div>
-    </form>
-    <div class="card card-body mt-4">
-      <h2>Music library</h2>
-      <p id="identity" class="font-monospace text-break"></p>
-      <p>Clear saved analysis to rebuild it on the next scan. Music, settings and job history are preserved.</p>
-      <button id="clear" class="btn align-self-start" disabled>Clear analysis database</button>
-      <hr>
-      <p>After mounting a different collection at /music, replace the library before scanning. This starts a new identity and isolates previous results and history. Gainflow cannot reliably detect a replacement at the same path.</p>
-      <button id="replace" class="btn btn-outline-danger align-self-start" disabled>Replace library</button>
-      <p id="maintenance" class="mt-2 mb-0" role="status"></p>
-    </div>
     </section>
   </main>
+  <dialog id="moved" aria-labelledby="moved-title">
+    <h2 id="moved-title">The music folder has changed</h2>
+    <p>Is this a different music collection? Replacing the library cannot be undone.</p>
+    <dl class="effects">
+      <dt class="text-danger">Removes</dt><dd>Saved analysis results, Restore for every past job, and automations stop running.</dd>
+      <dt>Keeps</dt><dd>History (read only), profiles, settings and music files.</dd>
+    </dl>
+    <div class="confirm-row">
+      <label class="option"><input type="checkbox" id="moved-yes"> Yes</label>
+      <button type="button" id="moved-replace" disabled>Replace library</button>
+    </div>
+    <p>Same collection in a new folder? Keep the current library.</p>
+    <button type="button" id="moved-keep" disabled>Keep current library</button>
+    <p id="moved-status" class="text-danger" role="alert"></p>
+  </dialog>
 </body>
 </html>

@@ -35,6 +35,7 @@ async def lifespan(app):
     if not re.search(r"\brsgain 3\.8(?:\.0)?\s", banner, re.I):
         raise RuntimeError(f"Unexpected rsgain version: {banner}")
     database.migrate()
+    database.save_music_source(only_missing=True)
     jobs.recover()
     automations.startup()
     try:
@@ -66,7 +67,8 @@ def index():
 
 @app.get("/api/settings")
 def settings():
-    return dict(**database.read_settings(), engine="rsgain 3.8", supported=sorted(catalog.READERS))
+    return dict(**database.read_settings(), engine="rsgain 3.8", cpus=os.process_cpu_count() or 1, supported=sorted(catalog.READERS),
+                music_changed=database.music_changed())
 
 
 @app.put("/api/settings")
@@ -111,7 +113,7 @@ def proposals(request: PreviewRequest):
 class Maintenance(BaseModel):
     model_config = ConfigDict(extra="forbid")
     library: str
-    action: Literal["clear", "replace"]
+    action: Literal["clear", "replace", "keep"]
     confirmed: StrictBool
 
 
@@ -119,10 +121,16 @@ class Maintenance(BaseModel):
 def maintain(request: Maintenance):
     if not request.confirmed:
         raise HTTPException(400, "Confirmation required")
+    if request.action == "keep":
+        database.save_music_source()
+        return {"library": request.library}
     try:
-        return jobs.maintain(request.library, request.action == "replace")
+        result = jobs.maintain(request.library, request.action == "replace")
     except jobs.Busy:
         raise HTTPException(409, "Library changed or job running. Refresh and retry.")
+    if request.action == "replace":
+        database.save_music_source()
+    return result
 
 
 @app.get("/api/folders")

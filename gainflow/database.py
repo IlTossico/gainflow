@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 from alembic import command
@@ -26,6 +27,22 @@ def migrate():
         command.upgrade(config, "head")
         if conn.exec_driver_sql("PRAGMA foreign_key_check").first():
             raise RuntimeError("Foreign key check failed")
+
+
+def save_music_source(only_missing=False):
+    source = os.environ.get("MUSIC_SOURCE")
+    if not source:
+        return
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE settings SET music_source=:source WHERE id=1"
+                          + (" AND music_source IS NULL" if only_missing else "")), {"source": source})
+
+
+def music_changed():
+    source = os.environ.get("MUSIC_SOURCE")
+    with engine.connect() as conn:
+        stored = conn.scalar(text("SELECT music_source FROM settings WHERE id=1"))
+    return bool(source and stored and source != stored)
 
 
 def read_settings():
