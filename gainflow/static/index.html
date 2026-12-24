@@ -31,6 +31,7 @@
       <a href="#history"><span>History</span></a>
       <a href="#settings"><span>Settings</span></a>
     </nav>
+    <button id="theme-toggle" disabled><span>Light mode</span></button>
     <footer>
       <div class="versions">Gainflow 0.1.0<br><span id="engine">Checking engine…</span></div>
       <button id="collapse" aria-controls="navigation" aria-expanded="true"><span>Collapse sidebar</span></button>
@@ -49,7 +50,6 @@
     <div id="notice" role="alert" class="text-danger"></div>
     <section id="dashboard" hidden>
       <h1>Dashboard</h1>
-      <p id="dashboard-profile"></p>
       <dl id="stats" class="panel metrics"></dl>
       <div class="analysis">
         <section class="panel">
@@ -214,49 +214,81 @@
     </section>
     <section id="profiles" hidden>
       <h1>Profiles</h1>
-      <div class="card card-body">
-        <label for="edit-profile" class="form-label">Saved profiles</label>
-        <div class="d-flex flex-wrap gap-2 mb-3">
-          <select class="form-select w-auto" id="edit-profile"></select>
-          <button type="button" id="new-profile" class="btn">New</button>
-          <button type="button" id="copy-profile" class="btn">Duplicate</button>
-          <button type="button" id="delete-profile" class="btn btn-outline-danger">Delete</button>
+      <div class="profiles-layout">
+        <div class="panel profile-list-panel">
+          <div class="pane-title"><h2>Saved profiles</h2><button type="button" id="new-profile">New</button></div>
+          <ul id="profile-list" aria-label="Saved profiles"></ul>
         </div>
         <form id="profile-form">
-          <div class="row g-3">
-            <div class="col-sm-8">
-              <label class="form-label" for="profile-name">Name</label>
-              <input id="profile-name" class="form-control" maxlength="80" required>
+          <section class="panel">
+            <div class="block-title">
+              <h2>Identity and target</h2>
+              <details class="hint">
+                <summary aria-label="Target help"></summary>
+                <div>
+                  <h3>Platform targets</h3>
+                  <p>They are indicative. Apple Music −16 LUFS is an approximation.</p>
+                  <h3>Playback</h3>
+                  <p>Actual playback depends on the player.</p>
+                </div>
+              </details>
             </div>
-            <div class="col-sm-4">
-              <label class="form-label" for="target">Target LUFS</label>
-              <input id="target" class="form-control" type="number" step="1" min="-30" max="-5" required>
+            <div class="identity-fields">
+              <div>
+                <label class="form-label" for="profile-name">Name</label>
+                <input id="profile-name" class="form-control" maxlength="80" required>
+              </div>
+              <div>
+                <label class="form-label" for="target">Target LUFS</label>
+                <input id="target" class="form-control" type="number" step="1" min="-30" max="-5" required>
+              </div>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="block-title">
+              <h2>Tags and clipping</h2>
+              <details class="hint">
+                <summary aria-label="Tags and clipping help"></summary>
+                <div>
+                  <h3>Track Gain</h3>
+                  <p>Adjusts each track independently.</p>
+                  <h3>Album Gain</h3>
+                  <p>Preserves relative loudness between album tracks.</p>
+                  <h3>Preview</h3>
+                  <p>Proposes replacing conflicting ReplayGain values and filling missing fields.</p>
+                </div>
+              </details>
+            </div>
+            <fieldset class="checks">
+              <legend class="form-label">Proposed tags</legend>
+              <label><input type="checkbox" id="track-gain"> Track Gain · independent songs</label>
+              <label><input type="checkbox" id="album-gain"> Album Gain · preserve relative loudness</label>
+            </fieldset>
+            <label for="clipping" class="form-label mt-3">Clipping at 0 dB sample peak</label>
+            <select id="clipping" class="form-select">
+              <option value="prevent">Prevent · limit gain when needed</option>
+              <option value="allow">Allow · keep target gain and report risk</option>
+              <option value="exclude">Exclude · skip at-risk tracks and defer affected album tags</option>
+            </select>
+          </section>
+          <section class="panel">
+            <fieldset>
+              <legend><h2>Enabled formats</h2></legend>
+              <p class="text-secondary">Opus is always excluded.</p>
+              <div class="checks" id="formats"></div>
+            </fieldset>
+          </section>
+          <div class="panel profile-actions">
+            <button type="submit" id="save-profile" disabled>Save profile</button>
+            <span class="text-secondary">Saving only changes this profile. No files are modified.</span>
+            <div>
+              <button type="button" id="copy-profile">Duplicate</button>
+              <button type="button" id="delete-profile">Delete</button>
             </div>
           </div>
-          <p class="mt-2">Platform targets are indicative. Apple Music −16 LUFS is an approximation. Actual playback depends on the player.</p>
-          <fieldset>
-            <legend class="form-label">Proposed tags</legend>
-            <label class="me-3"><input type="checkbox" id="track-gain"> Track Gain · independent songs</label>
-            <label><input type="checkbox" id="album-gain"> Album Gain · preserve relative loudness</label>
-          </fieldset>
-          <label for="clipping" class="form-label mt-3">Clipping at 0 dB sample peak</label>
-          <select id="clipping" class="form-select">
-            <option value="prevent">Prevent · limit gain when needed</option>
-            <option value="allow">Allow · keep target gain and report risk</option>
-            <option value="exclude">Exclude · skip at-risk tracks and defer affected album tags</option>
-          </select>
-          <fieldset class="mt-3">
-            <legend class="form-label">Enabled formats · Opus always excluded</legend>
-            <div class="d-flex flex-wrap gap-3" id="formats"></div>
-          </fieldset>
-          <p class="mt-3">Preview proposes replacing conflicting ReplayGain values and filling missing fields. Saving only changes this profile. No files are modified.</p>
-          <div class="d-flex gap-3 align-items-center flex-wrap">
-            <button type="submit" class="btn btn-primary">Save profile</button>
-            <a href="#library">Library</a>
-            <a href="https://github.com/complexlogic/rsgain" rel="noopener noreferrer" target="_blank">rsgain documentation</a>
-          </div>
+          <div role="status" id="profile-status"></div>
+          <a class="profile-docs" href="https://github.com/complexlogic/rsgain" rel="noopener noreferrer" target="_blank">rsgain documentation</a>
         </form>
-        <div class="mt-2" role="status" id="profile-status"></div>
       </div>
     </section>
     <section id="settings" hidden>

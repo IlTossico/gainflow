@@ -423,9 +423,6 @@ function formatBytes(bytes) {
 function renderHealth(data) {
   const c = data.counts;
   const h = previewHealth ?? c;
-  byId("dashboard-profile").textContent = (previewHealth ? "Health preview · " + previewProfile.name +
-    " · " + previewProfile.target + " LUFS · " + previewProfile.clipping : "Saved measurements") +
-    " · Stale measurements excluded · Tag status for comparable tracks only";
   const items = [
     ["Up to date", h.current || 0, "current"], ["Outdated tags", h.outdated || 0, "outdated"],
     ["Missing tags", h.missing || 0, "missing"], ["Clipping risk", h.risk || 0, "risk"],

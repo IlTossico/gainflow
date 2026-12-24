@@ -660,6 +660,28 @@ Focused Edge checks on rebuilt Compose confirmed all twelve default columns at 1
 
 2026-12-24 — results.js prioritizes Title, Artist and Album and assigns them all remaining table width. Manual widths take precedence, with Title filling any remainder when all visible metadata columns are fixed. Docker rebuilt and running. No browser or regression tests per owner request.
 
+### UI phase 3 — Profiles (implemented, owner review pending)
+
+2026-12-24, Claude Code. Owner rules: Dashboard and Library are final (ask before changing them); keep these entries short.
+
+- Decisions: two panels (profile list, titled editor blocks), left-aligned, max 1300 px (owner uses 1440p); Library "?" popover for extra notes; editor selection independent from the active Library profile; confirm before discarding edits, Save enabled only after a change; job banner removed here and from later redesigned pages, superseding §§6–7 cross-page progress (Cancel stays on Library; History restore feedback undecided).
+- Changes: static/index.html, app.css, profiles.js. No backend change.
+- Checks: node --check, git diff --check, Compose rebuild, HTTP 200. No browser or functional test.
+- Environment: 127.0.0.1:8472, synthetic mounts in %TEMP%\gainflow-t01-23dec-8a3c, container restart=unless-stopped (reapply after recreation).
+
+### UI follow-up — Folders toggle and theme switch (implemented, owner review pending)
+
+- Owner requested, including the Library change: `#folder-toggle` now matches the action buttons and turns grey when the folder pane is hidden.
+- New sidebar theme button above the footer line; persists through `PUT /api/settings` (theme only) and stays in sync with the Settings select.
+- Files: `index.html`, `app.css`, `settings.js`, new `sun.svg`/`moon.svg` (Lucide).
+- Checks: `node --check`, `git diff --check`, Compose rebuild, HTTP 200. No browser test.
+
+### UI follow-up — Dashboard subtitle and Profiles buttons (implemented, owner review pending)
+
+- Owner requested: Dashboard subtitle removed entirely, health preview included.
+- Profiles New/Save/Duplicate/Delete now match the Library action buttons (size, outline, icons; new Lucide `plus`, `save`, `copy`, `trash-2`).
+- Checks: `node --check`, `git diff --check`, Compose rebuild, HTTP 200. No browser test.
+
 ## 16. Handoff and completion
 
 **Checkpoint procedure** (automatic, no user request):

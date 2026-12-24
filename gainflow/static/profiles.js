@@ -7,9 +7,54 @@ function selectedProfile() {
   return savedProfiles.find(p => p.id === Number(byId("profile").value));
 }
 
+let editingId = null;
+let savedDraft = "";
+let copiedDraft = false;
+
+function readEditor() {
+  return {
+    name: byId("profile-name").value.trim(),
+    target: byId("target").valueAsNumber,
+    track: byId("track-gain").checked,
+    album: byId("album-gain").checked,
+    clipping: byId("clipping").value,
+    formats: Array.from(document.querySelectorAll("#formats input:checked"), box => box.value)
+  };
+}
+
+function editorDirty() {
+  return savedDraft !== "" && (copiedDraft || JSON.stringify(readEditor()) !== savedDraft);
+}
+
+function canDiscard() {
+  return !editorDirty() || confirm("Discard unsaved profile changes?");
+}
+
+function updateSave() {
+  byId("save-profile").disabled = !editorDirty();
+}
+
+function listProfiles() {
+  byId("profile-list").replaceChildren(...savedProfiles.map(p => {
+    const button = element("button", "");
+    button.type = "button";
+    if (p.id === editingId) button.setAttribute("aria-current", "true");
+    button.append(element("strong", p.name), element("span",
+      [p.target + " LUFS", [p.track && "Track", p.album && "Album"].filter(Boolean).join(" + "),
+       p.clipping + " clipping"].join(" · ")));
+    button.onclick = () => {
+      if (p.id !== editingId && canDiscard()) showEditor(p);
+    };
+    const item = element("li", "");
+    item.append(button);
+    return item;
+  }));
+}
+
 function showEditor(profile, copy = false) {
   const draft = !profile || copy;
-  byId("edit-profile").value = draft ? "" : profile.id;
+  editingId = draft ? null : profile.id;
+  copiedDraft = copy;
   byId("copy-profile").disabled = byId("delete-profile").disabled = draft;
   byId("profile-name").value = copy ? profile.name.slice(0, 75) + " copy" : profile?.name ?? "";
   byId("target").value = profile?.target ?? -18;
@@ -26,8 +71,12 @@ function showEditor(profile, copy = false) {
     return label;
   }));
   byId("profile-status").textContent = draft ? "Unsaved profile" : "";
+  savedDraft = JSON.stringify(readEditor());
+  updateSave();
+  listProfiles();
 }
 
+// The Library selection is independent from the profile open in the editor.
 function selectProfile(id) {
   byId("profile").value = id || "";
   const p = selectedProfile();
@@ -36,73 +85,72 @@ function selectProfile(id) {
        p.formats.length + " formats"].filter(Boolean).join(" · ")
     : "Create a profile to scan.";
   byId("profile-summary").title = byId("profile-summary").textContent;
-  showEditor(p);
   invalidateContext();
   controls();
 }
 
-async function loadProfiles(id) {
+async function loadProfiles(changedId) {
+  const active = selectedProfile()?.id;
   const data = await api("profiles");
   savedProfiles = data.profiles;
   supportedFormats = data.formats;
-  for (const key of ["profile", "edit-profile"]) {
-    const select = byId(key);
-    select.replaceChildren(...savedProfiles.map(p => new Option(p.name, p.id)));
-    select.disabled = !savedProfiles.length;
-  }
-  byId("edit-profile").add(new Option("New profile", ""));
-  selectProfile(id ?? savedProfiles[0]?.id);
+  const select = byId("profile");
+  select.replaceChildren(...savedProfiles.map(p => new Option(p.name, p.id)));
+  select.disabled = !savedProfiles.length;
+  const kept = savedProfiles.some(p => p.id === active);
+  if (kept) select.value = active;
+  if (!kept || active === changedId) selectProfile(kept ? active : savedProfiles[0]?.id);
 }
 
 function initProfiles() {
   const status = byId("profile-status");
+  const form = byId("profile-form");
   byId("profile").onchange = e => selectProfile(e.target.value);
-  byId("edit-profile").onchange = e => {
-    if (e.target.value) selectProfile(e.target.value);
-    else showEditor();
+  form.oninput = updateSave;
+  byId("new-profile").onclick = () => { if (canDiscard()) showEditor(); };
+  byId("copy-profile").onclick = () => {
+    const p = savedProfiles.find(p => p.id === editingId);
+    if (p && canDiscard()) showEditor(p, true);
   };
-  byId("new-profile").onclick = () => showEditor();
-  byId("copy-profile").onclick = () => showEditor(selectedProfile(), true);
-  byId("profile-form").onsubmit = async event => {
+  document.querySelector('#library a[href="#profiles"]').addEventListener("click", () => {
+    const p = selectedProfile();
+    if (p && !editorDirty()) showEditor(p);
+  });
+  window.addEventListener("beforeunload", event => { if (editorDirty()) event.preventDefault(); });
+  form.onsubmit = async event => {
     event.preventDefault();
-    const id = byId("edit-profile").value;
-    const body = {
-      name: byId("profile-name").value.trim(),
-      target: byId("target").valueAsNumber,
-      track: byId("track-gain").checked,
-      album: byId("album-gain").checked,
-      clipping: byId("clipping").value,
-      formats: Array.from(document.querySelectorAll("#formats input:checked"), box => box.value)
-    };
+    const id = editingId;
+    const body = readEditor();
     if (!body.name || !body.formats.length || !(body.track || body.album)) {
       status.textContent = "Enter a name, choose a gain mode and enable at least one format.";
       return;
     }
-    const save = event.submitter || byId("profile-form").querySelector("button");
-    save.disabled = true;
+    byId("save-profile").disabled = true;
     try {
       const result = await api(id ? "profiles/" + id : "profiles", {
         method: id ? "PUT" : "POST", headers: {"Content-Type": "application/json"},
         body: JSON.stringify(body)
       });
       await loadProfiles(result.id);
-      status.textContent = "Profile saved and selected. Review calculated gains in Library.";
+      showEditor(savedProfiles.find(p => p.id === result.id));
+      status.textContent = "Profile saved.";
     } catch (error) {
       status.textContent = error.message;
-    } finally {
-      save.disabled = false;
+      updateSave();
     }
   };
   byId("delete-profile").onclick = async () => {
-    const p = selectedProfile();
+    const p = savedProfiles.find(p => p.id === editingId);
     if (!p || !confirm("Delete “" + p.name + "”? Historical jobs keep their settings.")) return;
     try {
       await api("profiles/" + p.id, {method: "DELETE"});
-      await loadProfiles();
+      await loadProfiles(p.id);
+      showEditor(selectedProfile());
       status.textContent = "Profile deleted.";
     } catch (error) {
       status.textContent = error.message;
     }
   };
-  loadProfiles().catch(error => { byId("notice").textContent = error.message; });
+  loadProfiles().then(() => showEditor(selectedProfile()))
+    .catch(error => { byId("notice").textContent = error.message; });
 }

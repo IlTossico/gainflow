@@ -60,25 +60,25 @@ main .mb-4 { margin-bottom: var(--gap) !important; }
   background: var(--rail); border-right: var(--line);
   display: flex; flex-direction: column; overflow-y: auto;
 }
-.brand, nav a, #collapse {
+.brand, nav a, #collapse, #theme-toggle {
   display: flex; align-items: center; gap: 12px; padding: 0 17px;
 }
 .brand { font-size: 29px; min-height: 84px; padding-left: 9px; gap: 7px; }
-nav a, #collapse {
+nav a, #collapse, #theme-toggle {
   min-height: 40px; font-size: 14px; color: var(--secondary); font-weight: 500;
   background: none; border: 0; width: 100%;
 }
-body:not(.compact) :is(nav a, #collapse) {
+body:not(.compact) :is(nav a, #collapse, #theme-toggle) {
   min-height: 44px; font-size: 15px; gap: 15px;
 }
-body:not(.compact) :is(nav a, #collapse)::before { width: 20px; height: 20px; }
-nav a:hover, #collapse:hover { background: var(--highlight); color: inherit; text-decoration: none; }
+body:not(.compact) :is(nav a, #collapse, #theme-toggle)::before { width: 20px; height: 20px; }
+nav a:hover, #collapse:hover, #theme-toggle:hover:enabled { background: var(--highlight); color: inherit; text-decoration: none; }
 nav [aria-current] {
   background: var(--surface); color: var(--tblr-body-color);
   border-left: 3px solid var(--accent); padding-left: 14px;
 }
 nav [aria-current]::before { color: var(--accent); }
-nav a::before, #collapse::before, .job-state::before {
+nav a::before, #collapse::before, #theme-toggle::before, .job-state::before {
   content: ""; width: 18px; height: 18px; flex: none;
   background: currentColor; mask: var(--icon) center / contain no-repeat;
 }
@@ -89,17 +89,19 @@ nav a::before, #collapse::before, .job-state::before {
 [href="#history"] { --icon: url(history.svg); }
 [href="#settings"] { --icon: url(settings.svg); }
 #collapse { --icon: url(panel-left-close.svg); }
-footer { margin-top: auto; border-top: var(--line); padding-block: 8px; }
+#theme-toggle { --icon: url(sun.svg); margin-top: auto; flex: none; margin-bottom: 8px; }
+[data-bs-theme="light"] #theme-toggle { --icon: url(moon.svg); }
+footer { border-top: var(--line); padding-block: 8px; }
 .versions { font: 15px/1.8 var(--tblr-font-monospace); color: var(--secondary); padding: 6px 17px; }
 .compact #collapse::before { transform: rotate(180deg); }
 .compact :is(.brand span, .versions) { display: none; }
-.compact :is(nav a, #collapse) span {
+.compact :is(nav a, #collapse, #theme-toggle) span {
   position: fixed; left: 56px; padding: 6px 10px; background: var(--surface);
   color: var(--tblr-body-color); border: var(--line); opacity: 0; pointer-events: none;
 }
-.compact :is(nav a, #collapse):focus-visible span { opacity: 1; }
+.compact :is(nav a, #collapse, #theme-toggle):focus-visible span { opacity: 1; }
 @media (hover: hover) {
-  .compact :is(nav a, #collapse):hover span { opacity: 1; }
+  .compact :is(nav a, #collapse, #theme-toggle):hover span { opacity: 1; }
 }
 .job-state { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; font-family: Inter, sans-serif; }
 .job-state::before { width: 16px; height: 16px; }
@@ -118,7 +120,6 @@ main:has(#dashboard:not([hidden])) > aside { display: none; }
 #dashboard :is(h1, dl, dd, p) { margin: 0; }
 #dashboard h1 { font-size: 26px; }
 #dashboard h2 { font-size: 18px; margin-bottom: 14px; }
-#dashboard-profile { margin-top: -8px !important; }
 #dashboard :is(p, dt, .detail) { color: var(--secondary); font-size: 14px; font-weight: 400; }
 #dashboard .panel { min-width: 0; overflow-wrap: anywhere; }
 .metrics, .analysis, .composition, .scheduling { display: grid; gap: var(--gap); }
@@ -169,11 +170,9 @@ main:has(#dashboard:not([hidden])) > aside { display: none; }
 }
 :focus-visible, #results .tabulator-col:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 #settings { max-width: 40rem; margin: auto; }
-#profiles { max-width: 48rem; margin: auto; }
-#edit-profile { max-width: 100%; }
 #operations { overflow-wrap: anywhere; }
 #operations summary { cursor: pointer; }
-#preview-status, #dashboard-profile, #profile-status { overflow-wrap: anywhere; }
+#preview-status, #profile-status, #profile-list { overflow-wrap: anywhere; }
 #folders .wb-header { display: none; }
 #folders {
   height: 15rem;
@@ -257,6 +256,9 @@ main:has(#library:not([hidden])) > aside { display: none; }
   mask: var(--icon) center / contain no-repeat;
 }
 #folder-toggle { --icon: url(folder.svg); }
+#library #folder-toggle { min-height: 39px; font-size: 14px; padding: 7px 13px; }
+#library #folder-toggle::before { width: 18px; height: 18px; }
+#library #folder-toggle[aria-expanded="false"] { color: var(--secondary); border-color: var(--tblr-border-color); }
 .profile-bar { font-size: 13px; }
 .profile-bar label { font-weight: 600; }
 .profile-bar a { --icon: url(settings.svg); margin-left: auto; }
@@ -405,4 +407,59 @@ main:has(#library:not([hidden])) > aside { display: none; }
   .actions > div { padding: 0; }
   .actions > div + div { border: 0; padding-left: 0; }
   .remove-group .hint > div { right: auto; left: -144px; }
+}
+
+/* Profiles */
+main:has(#profiles:not([hidden])) > aside { display: none; }
+#profiles { max-width: 1300px; }
+#profiles h2 { font-size: 15px; margin: 0; }
+#profiles :is(fieldset, legend) { margin: 0; }
+.profiles-layout { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.profile-list-panel { padding: 0; border-radius: var(--tblr-border-radius); }
+#profile-list { list-style: none; margin: 0; padding: 0; }
+#profile-list li + li { border-top: var(--line); }
+#profile-list button {
+  display: block; width: 100%; text-align: left; background: none; color: inherit;
+  border: 0; border-left: 3px solid transparent; padding: 10px 12px;
+}
+#profile-list button:hover { background: var(--highlight); }
+#profile-list [aria-current] { background: var(--highlight); border-left-color: var(--accent); }
+#profile-list strong { display: block; font-weight: 600; }
+#profile-list span { color: var(--secondary); font: 12px/1.5 var(--tblr-font-monospace); }
+#profile-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+#profile-form .panel { border-radius: var(--tblr-border-radius); }
+.block-title { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.identity-fields { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 12px; }
+#profiles .checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+#profiles .checks legend { flex-basis: 100%; }
+/* Same look as the Library action buttons */
+#profiles :is(#new-profile, #save-profile, #copy-profile, #delete-profile) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 39px; padding: 7px 13px; font: 500 14px/1.3 Inter, sans-serif; color: var(--accent); cursor: pointer;
+  background: none; border: 1px solid currentColor; border-radius: var(--tblr-border-radius);
+}
+#profiles :is(#new-profile, #save-profile, #copy-profile, #delete-profile)::before {
+  content: ""; flex: none; width: 18px; height: 18px; background: currentColor; mask: var(--icon) center / contain no-repeat;
+}
+#profiles :is(#new-profile, #save-profile, #copy-profile, #delete-profile):hover:enabled { text-decoration: underline; }
+#new-profile { --icon: url(plus.svg); }
+#save-profile { --icon: url(save.svg); }
+#copy-profile { --icon: url(copy.svg); }
+#delete-profile { --icon: url(trash-2.svg); }
+#profiles #delete-profile:enabled { color: var(--error); }
+#profiles :is(#new-profile, #save-profile, #copy-profile, #delete-profile):disabled { color: var(--secondary); opacity: .7; cursor: default; }
+.profile-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.profile-actions > div { display: flex; gap: 8px; margin-left: auto; }
+.profile-docs { align-self: flex-start; font-size: 13px; color: var(--secondary); }
+#profiles .hint { position: relative; }
+#profiles .hint summary { display: inline-flex; padding: 3px; cursor: pointer; color: var(--secondary); }
+#profiles .hint summary::before {
+  content: ""; width: 20px; height: 20px; background: currentColor; mask: var(--icon) center / contain no-repeat;
+}
+#profiles .hint > div { left: 0; right: auto; }
+@media (max-width: 900px) {
+  .profiles-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 500px) {
+  .identity-fields { grid-template-columns: minmax(0, 1fr); }
 }
