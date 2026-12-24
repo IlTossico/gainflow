@@ -50,7 +50,8 @@ form.onsubmit = async event => {
       body: JSON.stringify({theme: theme.value, workers: workers.valueAsNumber, formats})
     });
     document.documentElement.dataset.bsTheme = saved.theme;
-    clearPreview();
+    invalidateContext();
+    controls();
     chart?.update();
     gainChart?.update();
     message.textContent = "Settings saved.";

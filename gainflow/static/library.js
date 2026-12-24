@@ -110,21 +110,190 @@ let folderTree;
 let chart, gainChart;
 
 function selected() {
-  return folderTree ? folderTree.getSelectedNodes().map(node => decodeURIComponent(node.key.slice(1))) : [];
+  return folderTree ? folderTree.getSelectedNodes(true).map(node => decodeURIComponent(node.key.slice(1))) : [];
+}
+
+let contextVersion = 0;
+let analysisTicket;
+let catalogScopeCount = 0;
+let applyPaths = [];
+let cancelling;
+const actionNames = {analyze: "Analyze", combined: "Analyze & Apply", full: "Full scan", remove: "Remove gain"};
+
+function invalidateContext() {
+  contextVersion++;
+  analysisTicket = null;
+  applyPaths = [];
+  clearPreview();
+  byId("preview-info").open = false;
+}
+
+function initiator(job) {
+  const operation = job.snapshot?.operation;
+  if (operation === "Analyze") return job.snapshot.full ? "full" : "analyze";
+  return {"Analyze and Apply": "combined", Remove: "remove", Apply: "analyze", Restore: "analyze"}[operation];
 }
 
 function controls() {
-  const busy = pending || !latest.library || latest.state === "running";
-  analyze.disabled = full.disabled = busy || !selected().length || !selectedProfile();
-  byId("preview").disabled = busy || !selectedProfile();
+  const running = latest.state === "running";
+  const busy = pending || !latest.library || running;
+  const folders = selected();
+  const tracks = checkedTracks.size;
+  const scoped = tracks || folders.length;
+  byId("folder-count").textContent = folders.length + " selected";
+  const scope = tracks ? tracks + (tracks === 1 ? " checked track only" : " checked tracks only") : folders.length ?
+    "Folders · " + folders.map(p => "/" + p).join(", ") : "Select folders or check tracks to begin";
+  byId("scope").textContent = scope;
+  byId("scope").title = scope;
+  for (const [key, name] of Object.entries(actionNames)) {
+    const button = byId(key);
+    const active = initiator(latest) === key;
+    const cancelHere = running && active;
+    const apply = key === "analyze" && applyPaths.length > 0;
+    const failed = active && latest.state === "failed";
+    button.disabled = cancelHere ? cancelling === latest.id : busy || !scoped || !selectedProfile() ||
+      (key === "remove" && (libraryDirty || !tracks && !catalogScopeCount));
+    button.dataset.state = cancelHere ? "running" : apply ? "completed" : failed ? "failed" : "ready";
+    button.textContent = cancelHere ? cancelling === latest.id ? "Cancelling…" :
+      latest.snapshot.operation === "Apply" ? "Cancel applying" :
+      latest.snapshot.operation === "Analyze" ? "Cancel analysis" : "Cancel operation" :
+      apply ? "Apply gain" : failed && key === "analyze" && latest.snapshot.operation === "Analyze" ?
+      "Retry analysis" : name;
+  }
+  byId("again").hidden = busy || !applyPaths.length;
+  byId("preview-info").hidden = busy || !scoped || !selectedProfile() || libraryDirty;
+  byId("apply-saved").disabled = busy || !previewProfile || !scoped;
   byId("replace").disabled = byId("clear").disabled = busy;
   tagControls();
+}
+
+function scopeTracks() {
+  return checkedTracks.size ? [...checkedTracks] :
+    selected().length ? rows.filter(row => inFolders(row.path)).map(row => row.path) : [];
+}
+
+function runAction(key, again = false) {
+  if (latest.state === "running") {
+    if (initiator(latest) === key) cancelOperation();
+    return;
+  }
+  if (pending || byId(key).disabled) return;
+  if (key === "analyze" && applyPaths.length && !again) return tagAction("Apply", applyPaths);
+  if (key === "remove") return tagAction("Remove", scopeTracks());
+  const tracks = [...checkedTracks];
+  if (key === "combined") return tagAction("Analyze and Apply", tracks.length ? tracks : selected());
+  const fresh = key === "full";
+  if (fresh && !confirm("Measure the selection and related album members again? Music files will remain unchanged.")) return;
+  invalidateContext();
+  submit("jobs", {...(tracks.length ? {tracks} : {folders: selected()}), full: fresh, confirmed: fresh});
+}
+
+function showFeedback(job) {
+  const running = job.state === "running";
+  const bar = byId("library-bar");
+  const info = byId("library-job");
+  const path = byId("library-path");
+  bar.hidden = !job.id;
+  bar.dataset.state = job.state;
+  if (job.total > 0) {
+    bar.max = job.total;
+    bar.value = job.processed;
+    bar.removeAttribute("aria-valuetext");
+  } else {
+    bar.max = 1;
+    if (running) bar.removeAttribute("value");
+    else bar.value = 0;
+    bar.setAttribute("aria-valuetext", "Total unavailable");
+  }
+  byId("library-id").textContent = running ? "Job #" + job.id : "";
+  info.replaceChildren();
+  path.textContent = "";
+  setProcessing(running && job.activity?.includes(" · ") && job.verified != null ?
+    job.activity.slice(job.activity.indexOf(" · ") + 3) : null);
+  if (!job.id) return;
+  const name = job.snapshot.full && job.snapshot.operation === "Analyze" ? "Full scan" : job.snapshot.operation;
+  const phase = running && job.phase === "tags" ? " · Writing tags" : "";
+  const parts = [name + " #" + job.id + phase, job.processed + (job.total != null ? " / " + job.total : "") + " tracks"];
+  if (running) {
+    info.className = "feedback-running";
+    const icon = jobStatus("running");
+    icon.textContent = name + phase;
+    info.append(icon, element("span", parts[1], "font-monospace"));
+    if (job.total) {
+      info.append(element("span", Math.floor(100 * job.processed / job.total) + "%", "progress-percent"));
+    }
+    path.textContent = job.activity;
+    path.title = job.activity;
+    return;
+  } else {
+    if (job.verified != null) parts.push(job.verified + " verified");
+    else parts.push(job.measured + " measured", job.reused + " reused");
+    for (const key of ["skipped", "deferred", "excluded", "error", "unchanged"]) {
+      if (job[key]) parts.push(job[key] + " " + key);
+    }
+    if (job.analysis_skipped) parts.push(job.analysis_skipped + " analysis skips");
+    if (job.analysis_deferred) parts.push(job.analysis_deferred + " analysis deferrals");
+    if (job.state === "failed" || job.state === "interrupted" || job.total === 0) parts.push(job.activity);
+    if (job.state === "cancelled") parts.push("Completed changes retained");
+  }
+  info.className = "feedback-" + job.state;
+  info.append(jobStatus(job.state), " · " + parts.join(" · "));
+}
+
+function initWorkspace() {
+  const pane = byId("workspace");
+  const handle = byId("splitter");
+  const toggle = byId("folder-toggle");
+  let width = 360;
+  function resize(value) {
+    width = Math.min(560, Math.max(164, value));
+    pane.style.setProperty("--folder-width", width + "px");
+    handle.setAttribute("aria-valuenow", Math.round(width));
+  }
+  function collapse(hidden) {
+    pane.classList.toggle("tree-hidden", hidden);
+    toggle.setAttribute("aria-expanded", String(!hidden));
+    toggle.title = hidden ? "Show folders" : "Hide folders";
+  }
+  function save() {
+    try { localStorage.setItem("gainflow.folders", JSON.stringify({width, hidden: pane.classList.contains("tree-hidden")})); } catch {}
+  }
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem("gainflow.folders")); } catch {}
+  resize(Number(saved?.width) || width);
+  collapse(!!saved?.hidden);
+  toggle.onclick = () => { collapse(!pane.classList.contains("tree-hidden")); save(); };
+  handle.setAttribute("aria-valuemin", "164");
+  handle.setAttribute("aria-valuemax", "560");
+  handle.onpointerdown = event => handle.setPointerCapture(event.pointerId);
+  handle.onpointermove = event => {
+    if (handle.hasPointerCapture(event.pointerId)) resize(event.clientX - pane.getBoundingClientRect().left);
+  };
+  handle.onlostpointercapture = save;
+  handle.onkeydown = event => {
+    if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    event.preventDefault();
+    resize(width + (event.key === "ArrowRight" ? 16 : -16));
+    save();
+  };
+  for (const key of Object.keys(actionNames)) byId(key).onclick = () => runAction(key);
+  byId("again").onclick = () => runAction("analyze", true);
+  byId("preview-info").ontoggle = event => {
+    if (event.target.open && !event.target.hidden && !previewProfile) refresh(true);
+  };
+  byId("apply-saved").onclick = () => tagAction("Apply", scopeTracks());
+  document.addEventListener("click", event => {
+    for (const menu of document.querySelectorAll("#columns, .hint")) if (!menu.contains(event.target)) menu.open = false;
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") for (const menu of document.querySelectorAll("#columns, .hint")) menu.open = false;
+  });
 }
 
 function initFolders() {
   if (folderTree) folderTree.destroy();
   const folder = path => ({
-    key: "f" + encodeURIComponent(path), title: path.split("/").pop() || "Entire library", lazy: true
+    key: "f" + encodeURIComponent(path), title: path.split("/").pop() || "Entire library", lazy: true, tooltip: path || "Entire library"
   });
   const status = byId("folder-status");
   status.textContent = "";
@@ -136,7 +305,7 @@ function initFolders() {
     source: [folder("")],
     iconMap: {
       folder: "tree-folder", folderOpen: "tree-folder", folderLazy: "tree-folder", doc: "tree-folder",
-      checkChecked: "tree-checked", checkUnchecked: "tree-empty",
+      checkUnknown: "tree-partial", checkChecked: "tree-checked", checkUnchecked: "tree-empty",
       expanderExpanded: "tree-open", expanderCollapsed: "tree-expand", expanderLazy: "tree-expand",
       loading: "tree-loading", error: "tree-error", noData: "tree-empty"
     },
@@ -144,13 +313,26 @@ function initFolders() {
       try {
         const paths = await api("folders?path=" + node.key.slice(1));
         status.textContent = paths.length ? "" : "No subfolders";
-        return paths.map(folder);
+        return paths.map(path => ({...folder(path), selected: !!node.selected}));
       } catch (error) {
         status.textContent = error.message + ". Reopen to retry.";
         throw error;
       }
     },
-    select: () => { clearPreview(); controls(); }
+    select: ({node}) => {
+      // A checked child must never implicitly authorize files in its parent.
+      // Use Wunderbaum's tri-state renderer without hierarchical upward promotion.
+      folderTree.runWithDeferredUpdate(() => {
+        const flag = node.selected;
+        node.visit(child => child._changeSelectStatusProps(flag));
+        node._changeSelectStatusProps(flag);
+        for (const parent of node.getParentList().reverse()) {
+          const partial = parent.children.some(child => child.selected || child.isPartsel());
+          parent._changeSelectStatusProps(partial ? undefined : false);
+        }
+      });
+      filterResults();
+    }
   });
 }
 
@@ -353,6 +535,7 @@ function clearPreview() {
 
 async function refresh(preview = false) {
   const id = ++requestId;
+  const version = contextVersion;
   const profile = selectedProfile();
   const folders = selected();
   const paths = [...checkedTracks];
@@ -362,38 +545,56 @@ async function refresh(preview = false) {
       body: JSON.stringify({profile_id: profile.id, folders, paths})
     }) : await api("results");
     if (id !== requestId) return;
-    if (preview && (profile !== selectedProfile() || JSON.stringify(folders) !== JSON.stringify(selected())
+    if (preview && (version !== contextVersion || profile !== selectedProfile() || JSON.stringify(folders) !== JSON.stringify(selected())
         || JSON.stringify(paths) !== JSON.stringify([...checkedTracks]))) return;
     previewProfile = preview ? data.profile : null;
     libraryDirty = false;
     rows = preview ? data.rows : data;
+    countCatalogScope();
+    if (!preview && analysisTicket && analysisTicket.id === latest.id && analysisTicket.version === contextVersion &&
+        ["completed", "partial"].includes(latest.state)) {
+      applyPaths = rows.filter(r => r.job === latest.id && r.selected && !r.stale &&
+        r.state === "measured" && !r.assessment?.excluded &&
+        (checkedTracks.size ? checkedTracks.has(r.path) : inFolders(r.path))).map(r => r.path);
+    }
     const available = new Set(rows.map(r => r.path));
     for (const path of checkedTracks) if (!available.has(path)) checkedTracks.delete(path);
     updatePreviewSummary();
     if (summaryData && !byId("dashboard").hidden) renderHealth(summaryData);
     render();
+    controls();
   } catch (error) {
     byId("notice").textContent = error.message;
   }
 }
-byId("preview").onclick = () => refresh(true);
+
 
 function update(job) {
   const first = !latest.state;
   if (!first && latest.library !== job.library) {
     checkedTracks.clear();
     initFolders();
+    folderScope.clear();
+    catalogScopeCount = 0;
     previewProfile = null;
     rows = [];
     render();
     updatePreviewSummary();
   }
+  if (latest.id !== job.id || latest.library !== job.library || latest.generation !== job.generation) {
+    applyPaths = [];
+    if (analysisTicket?.id !== job.id) analysisTicket = null;
+    cancelling = null;
+    byId("preview-info").open = false;
+  }
   latest = job;
+  showFeedback(job);
   showOperation(job);
   byId("identity").textContent = job.library;
   const running = job.state === "running";
   const bar = document.querySelector("main > aside progress");
   cancel.hidden = !running;
+  cancel.disabled = running && cancelling === job.id;
   bar.hidden = !running;
   controls();
   if (job.total) {
@@ -432,14 +633,17 @@ function update(job) {
 }
 
 async function submit(url, body) {
+  const version = contextVersion;
+  if (url === "library") invalidateContext();
   if (url === "jobs") body.profile_id = selectedProfile().id;
   pending = true;
   controls();
   byId("notice").textContent = "";
   byId("maintenance").textContent = "";
   try {
-    await api(url, {method: "POST", headers: {"Content-Type": "application/json"},
+    const submitted = await api(url, {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({...body, library: latest.library})});
+    if (url === "jobs" && version === contextVersion) analysisTicket = {id: submitted.id, version};
     update(await api("jobs/latest"));
     if (body.action) byId("maintenance").textContent = body.action === "clear"
       ? "Analysis cleared. Job history preserved." : "New library ready. Select folders in Library.";
@@ -450,12 +654,6 @@ async function submit(url, body) {
     controls();
   }
 }
-analyze.onclick = () => submit("jobs", {folders: selected()});
-full.onclick = () => {
-  if (confirm("Measure all selected tracks and related album members again? Music files will remain unchanged.")) {
-    submit("jobs", {folders: selected(), full: true, confirmed: true});
-  }
-};
 byId("clear").onclick = () => {
   if (confirm("Clear all saved library analysis? Music, settings and job history will be kept.")) {
     submit("library", {action: "clear", confirmed: true});
@@ -466,16 +664,31 @@ byId("replace").onclick = () => {
     submit("library", {action: "replace", confirmed: true});
   }
 };
-cancel.onclick = async () => {
+async function cancelOperation() {
+  if (latest.state !== "running" || cancelling === latest.id) return;
+  const jobId = latest.id;
+  cancelling = jobId;
+  controls();
   cancel.disabled = true;
   try {
-    await api("jobs/" + latest.id + "/cancel", {method: "POST"});
+    await api("jobs/" + jobId + "/cancel", {method: "POST"});
   } catch (error) {
-    byId("notice").textContent = error.message;
+    // A short job can finish between the SSE event and the cancellation request.
+    const current = await api("jobs/latest").catch(() => null);
+    if (latest.id !== jobId || latest.state !== "running") return;
+    if (current && (current.id !== jobId || current.state !== "running")) {
+      update(current);
+    } else {
+      byId("notice").textContent = error.message;
+      cancelling = null;
+      controls();
+    }
   } finally {
-    cancel.disabled = false;
+    cancel.disabled = cancelling === latest.id && latest.state === "running";
   }
-};
+}
+cancel.onclick = cancelOperation;
+initWorkspace();
 navigate();
 initFolders();
 initResults();

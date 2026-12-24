@@ -35,8 +35,9 @@ function selectProfile(id) {
     ? [p.target + " LUFS", p.track && "Track", p.album && "Album", p.clipping + " clipping",
        p.formats.length + " formats"].filter(Boolean).join(" · ")
     : "Create a profile to scan.";
+  byId("profile-summary").title = byId("profile-summary").textContent;
   showEditor(p);
-  clearPreview();
+  invalidateContext();
   controls();
 }
 
@@ -85,7 +86,7 @@ function initProfiles() {
         body: JSON.stringify(body)
       });
       await loadProfiles(result.id);
-      status.textContent = "Profile saved and selected. Use Preview tags in Library to review changes.";
+      status.textContent = "Profile saved and selected. Review calculated gains in Library.";
     } catch (error) {
       status.textContent = error.message;
     } finally {

@@ -7,9 +7,6 @@ let historyRequest = 0;
 function tagControls() {
   const busy = pending || latest.state === "running" || !latest.library;
   byId("delete-history").disabled = busy || !historyHead;
-  byId("selection-count").textContent = checkedTracks.size + " checked";
-  byId("combined").disabled = byId("analyze").disabled;
-  byId("apply").disabled = byId("remove").disabled = busy || !checkedTracks.size || !selectedProfile();
   for (const button of document.querySelectorAll("#operations button")) button.disabled = busy;
 }
 
@@ -22,41 +19,59 @@ function selectionCell(path) {
   input.onchange = () => {
     if (input.checked) checkedTracks.add(path);
     else checkedTracks.delete(path);
-    clearPreview();
-    tagControls();
+    invalidateContext();
+    syncSelection();
+    controls();
   };
   return input;
 }
 
 async function tagAction(operation, paths, source) {
-  if (pending || latest.state === "running" || !paths.length) return;
+  if (pending || latest.state === "running") return;
+  if (!paths.length) {
+    byId("notice").textContent = "No catalog tracks in this scope. Analyze the folders first.";
+    return;
+  }
+  const version = contextVersion;
+  const reviewedJob = latest.id;
+  const analysisId = operation === "Apply" && paths === applyPaths ? analysisTicket?.id : undefined;
+  const individual = operation === "Analyze and Apply" && checkedTracks.size > 0;
   pending = true;
   controls();
   const notice = byId("notice");
   notice.textContent = "";
   try {
     const plan = await api("tag-plan", {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({operation, paths, source, library: latest.library,
+      body: JSON.stringify({operation, paths, source, individual, analysis_id: analysisId, library: latest.library,
         profile_id: source ? undefined : selectedProfile().id})});
     const s = plan.snapshot;
-    const scope = s.scope.slice(0, 8).map(path => path || "Entire library");
-    if (s.scope.length > 8) scope.push("… and " + (s.scope.length - 8) + " more");
+    if (!source && (contextVersion !== version || latest.id !== reviewedJob)) throw new Error("Selection changed. Review again.");
+    const targets = individual ? paths : s.scope;
+    const scope = targets.slice(0, 8).map(path => path || "Entire library");
+    if (targets.length > 8) scope.push("… and " + (targets.length - 8) + " more");
     const action = operation === "Remove" ? "Remove gain and peak fields for enabled modes." :
       source ? "Restore saved fields from job #" + source + "." :
       "Add missing gain and peak fields and overwrite conflicting values.";
+    const folderNames = selected();
+    const folderReview = folderNames.slice(0, 8).map(p => "/" + p).join(", ") +
+      (folderNames.length > 8 ? " … (" + folderNames.length + " folders)" : "");
     const review = [operation + " · " + s.profile + " · " + s.target + " LUFS",
       s.mode + " · " + s.clipping + " clipping · " + s.formats.join(" "),
-      action, ...scope, plan.count + " files reviewed · up to " + plan.candidates + " candidates",
+      source ? "Restore verified changes" : checkedTracks.size ? "Checked tracks only" :
+        "Selected folders · " + folderReview,
+      plan.count + " files reviewed · up to " + plan.candidates + " candidates",
+      action, ...scope,
       "Only complete selected albums can change album tags. Files can fail individually.",
       "Back up your music first. Rollback is not a backup. Continue?"];
     if (!confirm(review.join("\n"))) return;
     await api("tag-jobs", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({token: plan.token, confirmed: true})});
     checkedTracks.clear();
-    clearPreview();
-    render();
+    invalidateContext();
+    syncSelection();
     update(await api("jobs/latest"));
   } catch (error) {
+    if (analysisId) invalidateContext();
     notice.textContent = error.message;
   } finally {
     pending = false;
@@ -86,7 +101,7 @@ function historyCard(job) {
       job[key] + (key === "processed" && job.total != null ? "/" + job.total : "") + " " + label);
     body.replaceChildren(
       element("p", [s.target + " LUFS", s.mode, s.clipping, s.engine, s.workers && s.workers + " thread(s)",
-        s.formats?.join(" "), s.full && "Full scan", s.automation && s.operation !== "Restore" && "Automation #" + s.automation,
+        s.formats?.join(" "), s.full && "Full scan", s.track_count && s.track_count + " selected tracks (parent folders listed)", s.automation && s.operation !== "Restore" && "Automation #" + s.automation,
         s.source && "From #" + s.source].filter(Boolean).join(" · ")),
       element("p", "Library " + job.library + " · " + s.scope.map(p => p || "Entire library").join(", ")),
       element("p", counts.join(" · "), "font-monospace"),
@@ -178,17 +193,4 @@ async function deleteHistory() {
 function initTagActions() {
   byId("refresh-history").onclick = loadHistory;
   byId("delete-history").onclick = deleteHistory;
-  byId("combined").onclick = () => tagAction("Analyze and Apply", selected());
-  byId("apply").onclick = () => tagAction("Apply", [...checkedTracks]);
-  byId("remove").onclick = () => tagAction("Remove", [...checkedTracks]);
-  byId("select-results").onclick = () => {
-    for (const row of activeResults()) checkedTracks.add(row.path);
-    clearPreview();
-    render();
-  };
-  byId("clear-results").onclick = () => {
-    checkedTracks.clear();
-    clearPreview();
-    render();
-  };
 }

@@ -626,6 +626,40 @@ Edge and Compose on 127.0.0.1:8472 verified six widths (320–1440), navigation,
 
 2026-12-23 — Removed duration and its tooltip in library.js. Updated app.css for five equal desktop columns and expanded navigation only. Rebuilt local Compose on 8472. Edge computed styles at 320, 375, 768, 1024 and 1440 px confirmed 260 px expanded, 15 px text and gap, 20 px icons, 44 px rows, 15 px versions. Compact geometry unchanged at 56/40/18 px. Existing responsive grid breakpoints retained with no page overflow. Ready for owner review.
 
+### UI phase 2 — Library (Completed)
+
+Checkpoint 2026-12-24 — Library workspace and operating controls in static/index.html, app.css, library.js, results.js and tags.js, plus profile/settings context invalidation and local Lucide icons (THIRD_PARTY_NOTICES.md). Reused Tabulator virtual rows, Wunderbaum lazy discovery and existing SSE. Explicit recursive folder roots avoid promoting all checked children to implicit authorization of parent files. Search, filter and folder changes clear checked tracks. Apply and Remove use catalog paths. Saved-result review is under Tag preview. Skipped is separate from Unsupported for exclusions and other non-format skips. Applied requires a verified current catalog observation. Refreshing measurements can replace that observation.
+
+main.py, catalog.py, jobs.py and tag_api.py add optional exact tracks for analysis, individual combined confirmation, analysis_id binding and verified application provenance. Track jobs inspect parent directories nonrecursively with existing album discovery, retain unrelated catalog entries and authorize only selected paths. History records parent scope and track count, per-file outcomes distinguish selected and related measurements in Library. No migration or changes to audio engine, writer or restore implementation.
+
+Edge checks covered folder recursion/partial parents, selection priority, filtering/sort, optional columns and folder sizing across reloads, keyboard/pointing, single inline detail, full-field CSV in memory, both themes, desktop sizes, six routes and asset versions. With 4,000 and 40,000 in-memory records, 30 scroll jumps per set reached the last row with at most 60 mounted rows and no sampled overlaps or gaps. Bulk checked all records. This does not benchmark network/catalog loading or real-world frame rates.
+
+Isolated tmpfs Docker WAV fixtures exercised Analyze, Apply, Full scan, combined, Remove, restore, declined consent, changed profile/scope, missing target failure, corrupt input and partial album outcomes. Individual combined analyzed a pair and verified only one write, sibling file unchanged. Confirmed safe cancellation of analysis and Apply (54/160 verified and retained), PCM hashes unchanged. Forced isolated restart disconnected SSE as expected and reconnected automatically. Fixed empty-catalog initialization and late cancellation handling. No unexpected console/CSP failures in final review. Main synthetic Compose left running Dark at 127.0.0.1:8472, latest job #4. No owner library access. Next: manual review. Other formats and production-scale writes were not retested.
+
+### UI phase 2.1 — Library refinement (Completed)
+
+2026-12-24 — Updated static/index.html, app.css, library.js and results.js. Three panels separated by 12 px, 280 px default folder width, inline profile summary, 39 px controls, 6 px live progress and 28 px rows. Album gain defaults on for new preferences. Native Tabulator column resizing persists proportional shares of free width. Temporary space constraints hide columns without updating preferences, with full values in details. No backend changes in this phase.
+
+Edge / Docker verification covered 320–1920 px, desktop down to 980×600, manual drag/reload, saved preferences, refusal of excess columns, sidebar/folder resizing, expanded details, both themes, versioned assets and Dashboard. No horizontal table overflow or unexpected JS, HTTP or CSP errors observed. Isolated analysis of 85 synthetic WAV files completed. Missing track exercised failure feedback. In-memory 4k/40k UI checks sampled at most 60 DOM rows and no gaps/overlaps, including selection, filtering, CSV and sorting. No production throughput or write tests in this visual phase. Local synthetic Compose left running in Dark at 127.0.0.1:8472 for owner review.
+
+### UI phase 2.2 — Library refinement (Completed)
+
+2026-12-24 — Library-only updates to static/index.html, app.css, library.js and results.js. Folders defaults to 360 px, saved widths and column lists take precedence. Album gain had been suppressed by previous preferences or minimum-width priority. Default technical columns now use compact two-line headers and content-aware widths, with extra space going to text or manually resized columns. Terminal progress uses actual processed/total and retains status, including a red outline for failure without a known total. Updated help placement, copy and separators.
+
+Focused Edge checks on rebuilt Compose confirmed all twelve default columns at 1440 px, aligned separators, full panel height, no horizontal overflow in tested widths, persistence of a manually resized Album gain and replay of previous 305 px and custom column preferences in an isolated profile. At 1280 px Album gain remains while lower-priority measurements move to details. Separate temporary Docker verified running, 45/45 completed, missing-track failure and both themes. Main synthetic instance left running Dark on port 8472. No owner music or backend changes. Next: manual review.
+
+### Library column balance — Completed
+
+2026-12-24 — results.js and app.css only. Distributed extra width among metadata, measurements and status. Single-line headers with reserved sorting and cell space. Edge checks on rebuilt synthetic Docker at 1024–1920 px showed no visible header clipping or horizontal overflow. All twelve columns fit at 1920 px. Narrower layouts retain the existing adaptive hiding and details. A manual Album gain resize from 142 to 187 px survived reload. No full regression run.
+
+### Library content widths — Completed
+
+2026-12-24 — results.js and app.css size columns by measured text, sorting affordance and 8 px side padding. Manual widths now persist in pixels, replacing relative weights. Focused Edge check on rebuilt Compose: same 1092 px total at 1920 and 2200 px, no horizontal overflow or clipped headers at 1440/1920/2200. Album gain retained 167 px after reload. Local review ready.
+
+### Library full-width metadata — Completed
+
+2026-12-24 — results.js prioritizes Title, Artist and Album and assigns them all remaining table width. Manual widths take precedence, with Title filling any remainder when all visible metadata columns are fixed. Docker rebuilt and running. No browser or regression tests per owner request.
+
 ## 16. Handoff and completion
 
 **Checkpoint procedure** (automatic, no user request):

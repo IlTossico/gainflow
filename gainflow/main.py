@@ -80,7 +80,8 @@ def update(settings: Settings):
 
 class AnalysisRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    folders: list[str] = Field(min_length=1, max_length=1024)
+    folders: list[str] = Field(default_factory=list, max_length=1024)
+    tracks: list[str] | None = Field(default=None, min_length=1)
     full: StrictBool = False
     confirmed: StrictBool = False
     library: str | None = None
@@ -102,7 +103,7 @@ def proposals(request: PreviewRequest):
             catalog.validate(path)
     except ValueError:
         raise HTTPException(400, "Invalid folder")
-    rows = jobs.results()
+    rows = results()
     preview(rows, profile, request.folders, selection=set(request.paths) or None)
     return {"profile": profile, "rows": rows}
 
@@ -134,10 +135,12 @@ def browse(path: str = ""):
 
 @app.post("/api/jobs", status_code=202)
 def analyze(request: AnalysisRequest):
+    if bool(request.folders) == (request.tracks is not None):
+        raise HTTPException(400, "Choose folders or tracks")
     if request.full and not request.confirmed:
         raise HTTPException(400, "Confirm full scan first")
     try:
-        return {"id": jobs.start(request.folders, request.full, request.library, request.profile_id)}
+        return {"id": jobs.start(request.folders, request.full, request.library, request.profile_id, tracks=request.tracks)}
     except jobs.Busy:
         raise HTTPException(409, "Library changed or another job is running")
     except (ValueError, OSError):
@@ -218,7 +221,19 @@ def saved_proposals(row):
 @app.get("/api/results")
 def results():
     rows = jobs.results()
+    # Only a current catalog observation from a verified write proves application.
+    with database.engine.connect() as conn:
+        applied = dict(conn.execute(text("""
+            SELECT c.path, MAX(m.job) FROM catalog c
+            JOIN mutations m ON m.path=c.path AND m.observed=c.observed
+            JOIN active_library a ON a.library=m.library JOIN jobs j ON j.id=m.job
+            WHERE m.state='verified' AND m.undone IS NULL
+              AND json_extract(j.snapshot,'$.operation') IN ('Apply','Analyze and Apply')
+            GROUP BY c.path
+        """)).all())
     for row in rows:
+        if row["path"] in applied:
+            row["applied_job"] = applied[row["path"]]
         proposals = saved_proposals(row)
         if proposals is not None:
             row["tag_changes"] = any(p["change"] != "same" for p in proposals.values())

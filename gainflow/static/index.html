@@ -82,55 +82,98 @@
       </section>
     </section>
     <section id="library">
-      <h1>Library</h1>
-      <div class="row g-3 mb-4">
-        <div class="col-md-5">
-          <fieldset class="card card-body h-100">
-            <legend class="h3">Folders</legend>
-            <div id="folders" class="wunderbaum" aria-label="Music folders"></div>
-            <small>Use arrows to browse and Space to select. Checked folders include all subfolders.</small>
-            <div id="folder-status" role="status"></div>
-          </fieldset>
-        </div>
-        <div class="col-md-7">
-          <div class="card card-body h-100 align-items-start">
-            <label class="form-label" for="profile">Analysis profile</label>
-            <div class="d-flex align-items-center gap-3 w-100 mb-2">
-              <select id="profile" class="form-select" disabled></select>
-              <a href="#profiles">Manage</a>
+      <div class="library-heading">
+        <h1>Library</h1>
+        <button id="folder-toggle" aria-controls="folder-pane" aria-expanded="true">Folders</button>
+      </div>
+      <div id="workspace">
+        <aside id="folder-pane">
+          <div class="pane-title"><h2>Folders</h2><span id="folder-count"></span></div>
+          <div id="folders" class="wunderbaum" aria-label="Music folders"></div>
+          <small id="folder-status" role="status"></small>
+        </aside>
+        <div id="splitter" tabindex="0" role="separator" aria-label="Folder width" aria-orientation="vertical"></div>
+        <div id="tracks-pane">
+          <div class="profile-bar library-panel">
+            <label for="profile">Analysis profile</label>
+            <div class="profile-choice">
+              <select id="profile" class="form-select form-select-sm" disabled></select>
+              <span id="profile-summary"></span>
             </div>
-            <p class="font-monospace" id="profile-summary"></p>
-            <p>Track gain adjusts each song independently. Album gain preserves relative loudness across a complete release.</p>
-            <p>Scan and preview are read-only. Analyze and Apply also updates eligible tags in the selected folders after confirmation.</p>
-            <p>Scan reuses unchanged measurements. Full scan measures the selection again.</p>
-            <div class="d-flex flex-wrap gap-2">
-              <button type="button" class="btn btn-primary" id="analyze" disabled>Scan</button>
-              <button type="button" class="btn" id="full" disabled>Full scan</button>
-              <button type="button" class="btn" id="preview" disabled>Preview tags</button>
-              <button type="button" class="btn" id="combined" disabled>Analyze and Apply</button>
+            <a class="with-icon" href="#profiles">Manage profiles</a>
+          </div>
+          <div class="library-panel operation-panel">
+            <div class="actions">
+              <div>
+                <button id="analyze" disabled>Analyze</button>
+                <button id="again" aria-label="Analyze again" title="Analyze again" hidden></button>
+                <button id="combined" disabled>Analyze &amp; Apply</button>
+              </div>
+              <div><button id="full" disabled>Full scan</button></div>
+              <div class="remove-group">
+                <button id="remove" disabled>Remove gain</button>
+                <details class="hint">
+                  <summary aria-label="Operation help"></summary>
+                  <div>
+                    <h3>Analyze</h3>
+                    <p>Reuse valid measurements without writing tags. Use the circular arrow to analyze again.</p>
+                    <h3>Apply gain</h3>
+                    <p>Review calculated gains for the current selection before confirming the write.</p>
+                    <h3>Analyze &amp; Apply</h3>
+                    <p>Measure and write tags after confirmation.</p>
+                    <h3>Full scan</h3>
+                    <p>Measure the selection again without writing tags.</p>
+                    <h3>Remove gain</h3>
+                    <p>Remove supported ReplayGain fields. Restore previous fields in History.</p>
+                    <h3>Cancellation and backups</h3>
+                    <p>Cancellation stops at safe boundaries. Completed writes remain. Back up your music first.</p>
+                  </div>
+                </details>
+              </div>
             </div>
-            <small class="mt-2">Preview uses checked tracks first, then checked folders, otherwise the saved scan selections. Analyze and Apply uses folders only.</small>
+            <div id="feedback">
+              <div id="scope" class="text-secondary"></div>
+              <div id="library-job" role="status"></div>
+              <progress id="library-bar" aria-label="Operation progress" hidden></progress>
+              <div class="progress-caption"><span id="library-path"></span><span id="library-id"></span></div>
+              <details id="preview-info" hidden><summary>Tag preview</summary><div id="preview-status"></div><button id="apply-saved" disabled>Apply gain from saved results</button></details>
+            </div>
+          </div>
+          <div class="library-panel table-panel">
+            <div class="track-tools">
+              <h2>Tracks</h2><span id="matches"></span>
+              <details class="hint">
+                <summary aria-label="Selection help"></summary>
+                <div>
+                  <h3>Operation scope</h3>
+                  <p>Selected folders include all subfolders. Checked tracks override the folder selection.</p>
+                  <h3>Search and filters</h3>
+                  <p>Search and filters affect the list and CSV only. Changing folders or filters clears checked tracks.</p>
+                  <h3>Album measurements</h3>
+                  <p>Analysis may read related tracks. Only selected tracks can be written. Album tags require complete selected albums.</p>
+                  <h3>Saved results</h3>
+                  <p>Apply and Remove use catalog entries only.</p>
+                </div>
+              </details>
+              <input id="filter" type="search" class="form-control form-control-sm" aria-label="Search tracks" placeholder="Search tracks">
+              <select id="status-filter" aria-label="Filter by status" class="form-select form-select-sm">
+                <option value="">All statuses</option>
+              </select>
+              <details id="columns"><summary class="with-icon">Columns</summary><div><small id="column-note" role="status"></small></div></details>
+            </div>
+            <div id="selection" hidden>
+              <span id="selection-count"></span>
+              <button id="select-results">Select filtered</button>
+              <button id="clear-results">Clear selection</button>
+            </div>
+            <div id="results" aria-label="Analysis results"></div>
+            <div class="track-footer">
+              <span id="totals"></span>
+              <button id="export" class="with-icon" disabled>Export CSV</button>
+            </div>
           </div>
         </div>
       </div>
-      <div class="d-flex align-items-center gap-3 flex-wrap mb-2">
-        <h2 class="m-0">Saved results</h2>
-        <input id="filter" type="search" class="form-control" aria-label="Filter results" placeholder="Filter by path, album or status">
-        <span id="matches" class="text-secondary"></span>
-        <button class="btn btn-sm" id="export" disabled>Export filtered CSV</button>
-      </div>
-      <p>Freshness is checked when scanned. Stale values are for reference only. Peaks are linear. Gains are in dB.</p>
-      <p id="preview-status" role="status"></p>
-      <div class="d-flex gap-2 flex-wrap align-items-center mb-2">
-        <button id="select-results" class="btn btn-sm">Select filtered</button>
-        <button id="clear-results" class="btn btn-sm">Deselect all</button>
-        <span id="selection-count"></span>
-        <button id="apply" class="btn btn-sm" disabled>Apply selected</button>
-        <button id="remove" class="btn btn-sm" disabled>Remove selected tags</button>
-      </div>
-      <p>Saved actions use checked tracks, including hidden selections, and the profile’s gain modes and formats. Select all album members for album changes. Back up your music first. Rollback cannot replace backups.</p>
-      <p>Writing requires padded FLAC comments or existing padded ID3v2.3/2.4 in MP2, MP3, WAV or AIFF. Other layouts are read-only.</p>
-      <div id="results" aria-label="Analysis results"></div>
     </section>
     <section id="automations" hidden>
       <h1>Automations</h1>

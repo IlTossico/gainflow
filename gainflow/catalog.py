@@ -306,14 +306,29 @@ def incomplete(group):
     return False
 
 
-def plan(paths, stop, progress, previous, cache, *, recursive=True):
+def track_parents(tracks):
+    if not tracks:
+        raise ValueError("Empty track selection")
+    for path in tracks:
+        validate(path)
+        if Path(path).suffix.lower() not in READERS.keys() | OTHER:
+            raise ValueError("Invalid track")
+    return sorted({relative(Path(path).parent) for path in tracks})
+
+
+def plan(paths, stop, progress, previous, cache, *, recursive=True, tracks=None):
     rows = inventory(paths, stop, progress, cache, recursive=recursive)
-    selected = set(rows)
+    selected = set(rows) if tracks is None else set(tracks)
+    if tracks is not None and not stop.is_set() and not selected.issubset(rows):
+        raise OSError("Selected files unavailable")
     failures = {p for p, r in rows.items() if r.get("reason") == "Incomplete folder listing"}
     unsafe = {p for p, r in rows.items() if r.get("reason") == "Unsafe name or link"}
-    missing = {p for p in previous if p not in selected
-               and any(contains(folder, p) for folder in paths)
-               and not any(contains(folder, p) for folder in failures | unsafe)}
+    # A track selection is never evidence that other catalog entries disappeared.
+    missing = set() if tracks is not None else {
+        p for p in previous if p not in selected
+        and any(contains(folder, p) for folder in paths)
+        and not any(contains(folder, p) for folder in failures | unsafe)
+    }
     if "" in paths and not selected and previous:
         # Empty bind sources are indistinguishable from unavailable NAS storage.
         raise OSError("Empty music root; previous catalog retained")

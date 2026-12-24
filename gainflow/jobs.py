@@ -195,7 +195,7 @@ def options(profile_id, paths, full=False):
                 operation="Analyze", full=full, **profile)
 
 
-def start(paths, full=False, library=None, profile_id=None, plan=None, *, automation=None, write=False):
+def start(paths, full=False, library=None, profile_id=None, plan=None, *, automation=None, write=False, tracks=None):
     global worker
     if not guard.acquire(blocking=automation is None):
         raise Busy
@@ -212,10 +212,18 @@ def start(paths, full=False, library=None, profile_id=None, plan=None, *, automa
             snapshot = plan["snapshot"]
             if snapshot["operation"] != "Restore":
                 current_options = options(snapshot["profile_id"], snapshot["scope"])
+                tracks = plan.get("tracks")
+                if tracks is not None:
+                    current_options["track_count"] = len(tracks)
                 if dict(current_options, operation=snapshot["operation"]) != snapshot:
                     raise Busy
         else:
-            snapshot = options(profile_id, catalog.scope(paths), full)
+            if tracks is not None:
+                tracks = sorted(set(tracks))
+                snapshot = options(profile_id, catalog.track_parents(tracks), full)
+                snapshot["track_count"] = len(tracks)
+            else:
+                snapshot = options(profile_id, catalog.scope(paths), full)
             if automation is not None:
                 snapshot["automation"] = automation
                 if write:
@@ -230,7 +238,7 @@ def start(paths, full=False, library=None, profile_id=None, plan=None, *, automa
                 SELECT library, :snapshot, :progress FROM active_library RETURNING id
             """), dict(snapshot=json.dumps(snapshot), progress=json.dumps(progress))).scalar_one()
         stop.clear()
-        worker = Thread(target=run, args=(job, snapshot, progress, plan), name=snapshot["operation"])
+        worker = Thread(target=run, args=(job, snapshot, progress, plan, tracks), name=snapshot["operation"])
         try:
             worker.start()
         except RuntimeError:
@@ -395,7 +403,7 @@ def measured_groups(groups, cache, snapshot, activity):
                 yield group, batches
 
 
-def run(job, snapshot, progress, plan=None):
+def run(job, snapshot, progress, plan=None, tracks=None):
     paths = snapshot["scope"]
     last_update = 0
 
@@ -414,7 +422,8 @@ def run(job, snapshot, progress, plan=None):
         previous = {r["path"]: r for r in results(snapshot)}
         cache = {} if snapshot["full"] else {p: r for p, r in previous.items() if r["compatible"]}
         groups, observed, missing = catalog.plan(
-            paths, stop, lambda p: activity("Inspecting /" + p), previous, cache)
+            paths, stop, lambda p: activity("Inspecting /" + p), previous, cache,
+            recursive=tracks is None, tracks=tracks)
         if "automation" in snapshot and snapshot["operation"] == "Analyze and Apply":
             # The scheduled scope is authorized. Freeze only selected inputs
             # before analysis, excluding any extra album members.
