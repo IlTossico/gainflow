@@ -682,6 +682,14 @@ Focused Edge checks on rebuilt Compose confirmed all twelve default columns at 1
 - Profiles New/Save/Duplicate/Delete now match the Library action buttons (size, outline, icons; new Lucide `plus`, `save`, `copy`, `trash-2`).
 - Checks: `node --check`, `git diff --check`, Compose rebuild, HTTP 200. No browser test.
 
+### UI phase 4 — Automations (implemented, owner review pending)
+
+- Owner decisions: Profiles layout (list left, block editor right); folder tree in the editor, independent from Library checks; server time beside the title, rules in "?"; no toggles in the list; automatic tag writes highlighted, confirmation kept; job banner removed.
+- Owner review: editor title and green/red `Enabled` button in a header bar matching and aligned with "Saved automations"; write checkbox replaced by "Scan only" / "Scan and apply" radios.
+- Behavior: Delete and unsaved-changes warning in the editor; "Use checked folders" removed. Events stay in History. API unchanged.
+- Files: `index.html`, `automations.js`, `app.css`, `library.js` (tree code moved into shared `createFolderTree`; Library behavior intended unchanged).
+- Checks: `node --check`, `git diff --check`, Compose rebuild, HTTP 200. Owner-requested headless Edge test on synthetic data (temporary CDP script, removed): save, reopen with restored folder checks, enable toggle, discard warning, write confirmation, delete, Library folder checks; no page errors. Recurring execution not exercised. Start Compose from PowerShell: Git Bash drops `TZ`.
+
 ## 16. Handoff and completion
 
 **Checkpoint procedure** (automatic, no user request):

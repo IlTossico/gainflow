@@ -292,16 +292,20 @@ function initWorkspace() {
 
 function initFolders() {
   if (folderTree) folderTree.destroy();
+  folderTree = createFolderTree("folders", "folder-status", filterResults);
+}
+
+function createFolderTree(id, statusId, onSelect) {
   const folder = path => ({
     key: "f" + encodeURIComponent(path), title: path.split("/").pop() || "Entire library", lazy: true, tooltip: path || "Entire library"
   });
-  const status = byId("folder-status");
+  const status = byId(statusId);
   status.textContent = "";
-  folderTree = new mar10.Wunderbaum({
+  const tree = new mar10.Wunderbaum({
     // Hide the header in app.css. Wunderbaum otherwise serializes an inline
     // style when rebuilding the tree, which the page's CSP correctly blocks.
     header: true,
-    element: byId("folders"), checkbox: true, selectMode: "multi",
+    element: byId(id), checkbox: true, selectMode: "multi",
     source: [folder("")],
     iconMap: {
       folder: "tree-folder", folderOpen: "tree-folder", folderLazy: "tree-folder", doc: "tree-folder",
@@ -322,7 +326,7 @@ function initFolders() {
     select: ({node}) => {
       // A checked child must never implicitly authorize files in its parent.
       // Use Wunderbaum's tri-state renderer without hierarchical upward promotion.
-      folderTree.runWithDeferredUpdate(() => {
+      tree.runWithDeferredUpdate(() => {
         const flag = node.selected;
         node.visit(child => child._changeSelectStatusProps(flag));
         node._changeSelectStatusProps(flag);
@@ -331,9 +335,10 @@ function initFolders() {
           parent._changeSelectStatusProps(partial ? undefined : false);
         }
       });
-      filterResults();
+      onSelect();
     }
   });
+  return tree;
 }
 
 let summaryData;

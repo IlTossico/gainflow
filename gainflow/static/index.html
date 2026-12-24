@@ -176,30 +176,63 @@
       </div>
     </section>
     <section id="automations" hidden>
-      <h1>Automations</h1>
-      <p id="zone"></p>
-      <p>Incremental scans only. Missing dates and clock times are skipped. Repeated times run once at the earlier offset. Missed or overlapping runs are never replayed.</p>
-      <div id="schedule-status" role="alert"></div>
-      <div id="schedules" class="d-grid gap-2 mb-3"></div>
-      <form id="schedule-form" class="card card-body d-grid gap-3">
-        <h2 id="schedule-title">New automation</h2>
-        <div>Select folders in <a href="#library">Library</a>, then return here.
-          <button type="button" class="btn btn-sm" id="use-folders">Use checked folders</button>
-          <div id="schedule-scope" class="text-break" role="status"></div>
+      <div class="page-heading">
+        <h1>Automations</h1>
+        <span id="zone"></span>
+        <details class="hint"><summary aria-label="How schedules run"></summary><div>
+          <h3>Incremental scans</h3><p>Scheduled runs only measure what changed.</p>
+          <h3>Skipped runs</h3><p>Missing dates and clock times are skipped. Repeated times run once at the earlier offset. Missed or overlapping runs are never replayed.</p>
+        </div></details>
+      </div>
+      <div class="profiles-layout">
+        <div class="panel profile-list-panel">
+          <div class="pane-title"><h2>Saved automations</h2><button type="button" id="schedule-new">New</button></div>
+          <ul id="schedules"></ul>
         </div>
-        <div class="d-flex flex-wrap gap-3">
-          <label>Profile<select id="schedule-profile" class="form-select" required></select></label>
-          <label>Repeat<select id="frequency" class="form-select">
-            <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
-          </select></label>
-          <label hidden>Day<select id="schedule-day" class="form-select"></select></label>
-          <label>Local time<input type="time" class="form-control" id="schedule-time" required></label>
-        </div>
-        <label><input type="checkbox" id="schedule-enabled" checked> Enabled</label>
-        <label><input type="checkbox" id="schedule-write"> Automatically write ReplayGain tags after analysis using the latest profile settings</label>
-        <div><button class="btn btn-primary">Save automation</button>
-          <button type="button" class="btn" id="schedule-new">New automation</button></div>
-      </form>
+        <form id="schedule-form">
+          <div class="panel editor-heading">
+            <h2 id="schedule-title">New automation</h2>
+            <button type="button" id="schedule-enabled" aria-pressed="true">Enabled</button>
+          </div>
+          <div class="panel">
+            <div class="block-title"><h2>Folders</h2>
+              <details class="hint"><summary aria-label="About automation folders"></summary><div>
+                <h3>Scope</h3><p>A checked folder includes its subfolders. These checks are independent from the Library page.</p>
+              </div></details>
+            </div>
+            <div id="schedule-folders" class="wunderbaum" aria-label="Automation folders"></div>
+            <small id="schedule-folder-status" role="status"></small>
+            <div id="schedule-scope" class="text-secondary text-break" role="status"></div>
+          </div>
+          <div class="panel">
+            <div class="block-title"><h2>Schedule</h2></div>
+            <div class="schedule-fields">
+              <label>Profile<select id="schedule-profile" class="form-select" required></select></label>
+              <label>Repeat<select id="frequency" class="form-select">
+                <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+              </select></label>
+              <label hidden>Day<select id="schedule-day" class="form-select"></select></label>
+              <label>Local time<input type="time" class="form-control" id="schedule-time" required></label>
+            </div>
+          </div>
+          <fieldset class="panel">
+            <div class="block-title"><h2>Action</h2>
+              <details class="hint"><summary aria-label="About automatic tag writes"></summary><div>
+                <h3>Scan only</h3><p>Measures changed tracks. Music files are not modified.</p>
+                <h3>Scan and apply</h3><p>Each run changes ReplayGain tags in your music files without asking again, using the latest profile settings, including later edits.</p>
+              </div></details>
+            </div>
+            <label class="option"><input type="radio" name="schedule-mode" id="schedule-scan" checked> Scan only</label>
+            <label class="option write-option"><input type="radio" name="schedule-mode" id="schedule-write"> Scan and apply ReplayGain tags</label>
+          </fieldset>
+          <div class="panel profile-actions">
+            <button id="schedule-save" disabled>Save automation</button>
+            <span class="text-secondary">Saving does not run a scan.</span>
+            <div><button type="button" id="schedule-delete" disabled>Delete</button></div>
+          </div>
+          <div id="schedule-status" role="status"></div>
+        </form>
+      </div>
     </section>
     <section id="history" hidden>
       <h1>History</h1>

@@ -173,8 +173,8 @@ main:has(#dashboard:not([hidden])) > aside { display: none; }
 #operations { overflow-wrap: anywhere; }
 #operations summary { cursor: pointer; }
 #preview-status, #profile-status, #profile-list { overflow-wrap: anywhere; }
-#folders .wb-header { display: none; }
-#folders {
+:is(#folders, #schedule-folders) .wb-header { display: none; }
+:is(#folders, #schedule-folders) {
   height: 15rem;
   --wb-font-stack: var(--tblr-font-sans-serif);
   --wb-background-color: var(--surface);
@@ -187,7 +187,7 @@ main:has(#dashboard:not([hidden])) > aside { display: none; }
   --wb-focus-border-color: var(--accent);
   --wb-active-border-color: var(--accent);
 }
-#folders i[class*="tree-"] {
+:is(#folders, #schedule-folders) i[class*="tree-"] {
   display: inline-block; width: 1.2rem; height: 1.2rem;
   background: currentColor; mask: var(--icon) center / 1rem no-repeat;
 }
@@ -409,54 +409,77 @@ main:has(#library:not([hidden])) > aside { display: none; }
   .remove-group .hint > div { right: auto; left: -144px; }
 }
 
-/* Profiles */
-main:has(#profiles:not([hidden])) > aside { display: none; }
-#profiles { max-width: 1300px; }
-#profiles h2 { font-size: 15px; margin: 0; }
-#profiles :is(fieldset, legend) { margin: 0; }
+/* Profiles and Automations */
+main:has(:is(#profiles, #automations):not([hidden])) > aside { display: none; }
+:is(#profiles, #automations) { max-width: 1300px; }
+:is(#profiles, #automations) h2 { font-size: 15px; margin: 0; }
+:is(#profiles, #automations) :is(fieldset, legend) { margin: 0; }
 .profiles-layout { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 12px; align-items: start; }
 .profile-list-panel { padding: 0; border-radius: var(--tblr-border-radius); }
-#profile-list { list-style: none; margin: 0; padding: 0; }
-#profile-list li + li { border-top: var(--line); }
-#profile-list button {
+:is(#profile-list, #schedules) { list-style: none; margin: 0; padding: 0; }
+:is(#profile-list, #schedules) li + li { border-top: var(--line); }
+:is(#profile-list, #schedules) button {
   display: block; width: 100%; text-align: left; background: none; color: inherit;
   border: 0; border-left: 3px solid transparent; padding: 10px 12px;
 }
-#profile-list button:hover { background: var(--highlight); }
-#profile-list [aria-current] { background: var(--highlight); border-left-color: var(--accent); }
-#profile-list strong { display: block; font-weight: 600; }
-#profile-list span { color: var(--secondary); font: 12px/1.5 var(--tblr-font-monospace); }
-#profile-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-#profile-form .panel { border-radius: var(--tblr-border-radius); }
+:is(#profile-list, #schedules) button:hover { background: var(--highlight); }
+:is(#profile-list, #schedules) [aria-current] { background: var(--highlight); border-left-color: var(--accent); }
+:is(#profile-list, #schedules) strong { display: block; font-weight: 600; }
+:is(#profile-list, #schedules) span { color: var(--secondary); font: 12px/1.5 var(--tblr-font-monospace); }
+:is(#profile-form, #schedule-form) { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+:is(#profile-form, #schedule-form) .panel { border-radius: var(--tblr-border-radius); }
 .block-title { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .identity-fields { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 12px; }
-#profiles .checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
-#profiles .checks legend { flex-basis: 100%; }
+:is(#profiles, #automations) .checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+:is(#profiles, #automations) .checks legend { flex-basis: 100%; }
 /* Same look as the Library action buttons */
-#profiles :is(#new-profile, #save-profile, #copy-profile, #delete-profile) {
+:is(#profiles, #automations) :is(#new-profile, #save-profile, #copy-profile, #delete-profile, #schedule-new, #schedule-save, #schedule-delete) {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 39px; padding: 7px 13px; font: 500 14px/1.3 Inter, sans-serif; color: var(--accent); cursor: pointer;
   background: none; border: 1px solid currentColor; border-radius: var(--tblr-border-radius);
 }
-#profiles :is(#new-profile, #save-profile, #copy-profile, #delete-profile)::before {
+:is(#profiles, #automations) :is(#new-profile, #save-profile, #copy-profile, #delete-profile, #schedule-new, #schedule-save, #schedule-delete)::before {
   content: ""; flex: none; width: 18px; height: 18px; background: currentColor; mask: var(--icon) center / contain no-repeat;
 }
-#profiles :is(#new-profile, #save-profile, #copy-profile, #delete-profile):hover:enabled { text-decoration: underline; }
-#new-profile { --icon: url(plus.svg); }
-#save-profile { --icon: url(save.svg); }
+:is(#profiles, #automations) :is(#new-profile, #save-profile, #copy-profile, #delete-profile, #schedule-new, #schedule-save, #schedule-delete):hover:enabled { text-decoration: underline; }
+:is(#new-profile, #schedule-new) { --icon: url(plus.svg); }
+:is(#save-profile, #schedule-save) { --icon: url(save.svg); }
 #copy-profile { --icon: url(copy.svg); }
-#delete-profile { --icon: url(trash-2.svg); }
-#profiles #delete-profile:enabled { color: var(--error); }
-#profiles :is(#new-profile, #save-profile, #copy-profile, #delete-profile):disabled { color: var(--secondary); opacity: .7; cursor: default; }
+:is(#delete-profile, #schedule-delete) { --icon: url(trash-2.svg); }
+:is(#profiles, #automations) :is(#delete-profile, #schedule-delete):enabled { color: var(--error); }
+:is(#profiles, #automations) :is(#new-profile, #save-profile, #copy-profile, #delete-profile, #schedule-new, #schedule-save, #schedule-delete):disabled { color: var(--secondary); opacity: .7; cursor: default; }
 .profile-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .profile-actions > div { display: flex; gap: 8px; margin-left: auto; }
 .profile-docs { align-self: flex-start; font-size: 13px; color: var(--secondary); }
-#profiles .hint { position: relative; }
-#profiles .hint summary { display: inline-flex; padding: 3px; cursor: pointer; color: var(--secondary); }
-#profiles .hint summary::before {
+:is(#profiles, #automations) .hint { position: relative; }
+:is(#profiles, #automations) .hint summary { display: inline-flex; padding: 3px; cursor: pointer; color: var(--secondary); }
+:is(#profiles, #automations) .hint summary::before {
   content: ""; width: 20px; height: 20px; background: currentColor; mask: var(--icon) center / contain no-repeat;
 }
-#profiles .hint > div { left: 0; right: auto; }
+:is(#profiles, #automations) .hint > div { left: 0; right: auto; }
+.page-heading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.page-heading h1 { margin: 0; }
+#zone { color: var(--secondary); font: 13px/1.45 var(--tblr-font-monospace); }
+#schedule-form .editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 12px; }
+#automations #schedule-enabled {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 39px; padding: 7px 13px; cursor: pointer;
+  font: 500 14px/1.3 Inter, sans-serif; background: none; border: 1px solid currentColor;
+  border-radius: var(--tblr-border-radius); color: var(--error); --icon: url(ban.svg);
+}
+#automations #schedule-enabled[aria-pressed="true"] { color: var(--ok); --icon: url(circle-check.svg); }
+#schedule-enabled::before { content: ""; width: 18px; height: 18px; background: currentColor; mask: var(--icon) center / contain no-repeat; }
+#schedule-folders { height: 18rem; font-size: 13px; border: var(--line); border-radius: var(--tblr-border-radius); }
+#schedule-folder-status:not(:empty) { display: block; padding-top: 6px; }
+#schedule-scope { margin-top: 8px; font: 13px/1.45 var(--tblr-font-monospace); }
+.schedule-fields { display: flex; flex-wrap: wrap; gap: 12px; }
+.schedule-fields label { min-width: 160px; }
+.option { display: flex; align-items: center; gap: 8px; }
+.option + .option { margin-top: 8px; }
+label.option { margin: 0; }
+.write-option, #schedules .writes-tags { color: var(--warning); }
+#schedules .empty { padding: 10px 12px; color: var(--secondary); }
+#schedules span { display: block; overflow-wrap: anywhere; }
+
 @media (max-width: 900px) {
   .profiles-layout { grid-template-columns: minmax(0, 1fr); }
 }

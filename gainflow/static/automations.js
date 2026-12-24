@@ -4,12 +4,73 @@ const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Satur
 let editingSchedule = null;
 let scheduleLibrary;
 let scheduleFolders = [];
+let scheduleRows = [];
+let scheduleProfiles = [];
+let scheduleTree;
+let scheduleRestoring = false;
+let scheduleStale = false;
+let scheduleDraft = "";
 let scheduleRefresh;
 let scheduleRequest = 0;
+
+function setEnabled(on) {
+  const button = byId("schedule-enabled");
+  button.setAttribute("aria-pressed", String(on));
+  button.textContent = on ? "Enabled" : "Disabled";
+}
 
 function showScope(paths) {
   scheduleFolders = paths;
   byId("schedule-scope").textContent = paths.map(p => "/" + p).join(" · ") || "No folders selected";
+}
+
+async function showTree(paths) {
+  scheduleTree?.destroy();
+  showScope(paths);
+  scheduleRestoring = true;
+  const tree = scheduleTree = createFolderTree("schedule-folders", "schedule-folder-status", () => {
+    if (scheduleRestoring) return;
+    showScope(tree.getSelectedNodes(true).map(node => decodeURIComponent(node.key.slice(1))));
+    updateScheduleSave();
+  });
+  const key = path => "f" + encodeURIComponent(path);
+  try {
+    await tree.ready;
+    await tree.findKey(key("")).setExpanded(true);
+    for (const path of paths) {
+      const parts = path ? path.split("/") : [];
+      for (let i = 1; i < parts.length; i++) {
+        await tree.findKey(key(parts.slice(0, i).join("/")))?.setExpanded(true);
+      }
+      if (tree !== scheduleTree) return;
+      tree.findKey(key(path))?.setSelected(true);
+    }
+  } catch {
+    // The tree reports loading errors; the saved folders stay listed below it.
+  }
+  if (tree === scheduleTree) scheduleRestoring = false;
+}
+
+function readSchedule() {
+  const frequency = byId("frequency").value;
+  return {
+    library: scheduleLibrary, folders: scheduleFolders, profile_id: Number(byId("schedule-profile").value),
+    enabled: byId("schedule-enabled").getAttribute("aria-pressed") === "true", write: byId("schedule-write").checked,
+    frequency, day: frequency === "daily" ? null : Number(byId("schedule-day").value),
+    time: byId("schedule-time").value
+  };
+}
+
+function scheduleDirty() {
+  return scheduleDraft !== "" && JSON.stringify(readSchedule()) !== scheduleDraft;
+}
+
+function canLeaveSchedule() {
+  return !scheduleDirty() || confirm("Discard unsaved automation changes?");
+}
+
+function updateScheduleSave() {
+  byId("schedule-save").disabled = scheduleStale || !scheduleDirty();
 }
 
 function showDays(day) {
@@ -21,30 +82,66 @@ function showDays(day) {
   select.value = day || 1;
 }
 
+function scheduleDay(row) {
+  return row.frequency === "weekly" ? weekdays[row.day - 1] : row.day ? "day " + row.day : "";
+}
+
+function listSchedules() {
+  byId("schedules").replaceChildren(...scheduleRows.map(row => {
+    const button = element("button", "");
+    button.type = "button";
+    if (row.id === editingSchedule) button.setAttribute("aria-current", "true");
+    const frequency = row.frequency[0].toUpperCase() + row.frequency.slice(1);
+    const next = !row.current ? "Library replaced · create a new automation" : !row.enabled
+      ? "Disabled" : row.next ? "Next · " + row.next.replace("T", " ") : "Unavailable";
+    button.append(
+      element("strong", "#" + row.id + " · " + (scheduleProfiles.find(p => p.id === row.profile_id)?.name ?? "")),
+      element("span", [frequency, [scheduleDay(row), row.time].filter(Boolean).join(" ")].join(" · ")),
+      element("span", row.folders.map(p => "/" + p).join(" · ")),
+      element("span", next));
+    if (row.write) button.append(element("span", "Writes tags", "writes-tags"));
+    button.onclick = () => {
+      if (row.id !== editingSchedule && canLeaveSchedule()) editSchedule(row);
+    };
+    const item = element("li", "");
+    item.append(button);
+    return item;
+  }));
+  if (!scheduleRows.length) byId("schedules").append(element("li", "No saved automations.", "empty"));
+}
+
 function editSchedule(row) {
   editingSchedule = row?.id ?? null;
+  scheduleStale = !!row && !row.current;
   byId("schedule-title").textContent = row ? "Edit automation #" + row.id : "New automation";
-  showScope(row?.folders ?? selected());
+  byId("schedule-delete").disabled = !row;
   byId("schedule-profile").value = row?.profile_id ?? selectedProfile()?.id ?? byId("schedule-profile").options[0]?.value;
   byId("frequency").value = row?.frequency ?? "daily";
   showDays(row?.day);
   byId("schedule-time").value = row?.time ?? "";
-  byId("schedule-enabled").checked = row?.enabled ?? true;
-  byId("schedule-write").checked = row?.write ?? false;
+  setEnabled(row?.enabled ?? true);
+  byId(row?.write ? "schedule-write" : "schedule-scan").checked = true;
+  byId("schedule-status").textContent = scheduleStale ? "Library replaced · create a new automation." : "";
+  showTree(row?.folders ?? []);
+  scheduleDraft = JSON.stringify(readSchedule());
+  updateScheduleSave();
+  listSchedules();
 }
 
 async function changeSchedule(id, body) {
   const status = byId("schedule-status");
   try {
-    await api("automations" + (id ? "/" + id : ""), {
+    const result = await api("automations" + (id ? "/" + id : ""), {
       method: !body ? "DELETE" : id ? "PUT" : "POST",
       headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
     });
-    status.textContent = body ? "Automation saved." : "Automation deleted.";
-    if (editingSchedule === id) editSchedule();
+    scheduleDraft = "";
     await loadSchedules();
+    editSchedule(body ? scheduleRows.find(row => row.id === result.id) : undefined);
+    status.textContent = body ? "Automation saved." : "Automation deleted.";
   } catch (error) {
     status.textContent = error.message;
+    updateScheduleSave();
   }
 }
 
@@ -61,36 +158,15 @@ async function loadSchedules() {
       profile.replaceChildren(...profiles.map(p => new Option(p.name, p.id)));
     }
     if (previous) profile.value = previous;
+    scheduleRows = data.schedules;
+    scheduleProfiles = profiles;
     if (scheduleLibrary !== data.library) {
       scheduleLibrary = data.library;
       editSchedule();
-    }
+    } else listSchedules();
     byId("zone").textContent = data.timezone
       ? "Server time · " + data.timezone + " · " + data.local.replace("T", " ")
       : "Scheduling unavailable. Check the server time zone.";
-    byId("schedules").replaceChildren(...data.schedules.map(row => {
-      const card = element("div", "", "card card-body text-break");
-      const day = row.frequency === "weekly" ? weekdays[row.day - 1] : row.day;
-      const name = profiles.find(p => p.id === row.profile_id)?.name;
-      const next = !row.current ? "Library replaced · create a new automation" : !row.enabled
-        ? "Disabled" : row.next ? "Next · " + row.next.replace("T", " ") : "Unavailable";
-      card.append(element("strong", ["#" + row.id, name, row.frequency, day, row.time,
-        row.write ? "Analyze and Apply" : "Analyze only"].filter(Boolean).join(" · ")),
-        element("div", row.folders.map(p => "/" + p).join(" · ")), element("div", next));
-      const actions = element("div", "", "d-flex gap-2 mt-2");
-      if (row.current) {
-        const edit = element("button", "Edit", "btn btn-sm");
-        edit.onclick = () => { editSchedule(row); profile.focus(); };
-        actions.append(edit);
-      }
-      const remove = element("button", "Delete", "btn btn-sm");
-      remove.onclick = () => {
-        if (confirm("Delete automation #" + row.id + "?")) changeSchedule(row.id);
-      };
-      actions.append(remove);
-      card.append(actions);
-      return card;
-    }));
   } catch (error) {
     byId("schedule-status").textContent = error.message;
   }
@@ -107,24 +183,27 @@ function loadScheduleEvents(events) {
 }
 
 document.getElementById("frequency").onchange = () => showDays();
-document.getElementById("use-folders").onclick = () => showScope(selected());
-document.getElementById("schedule-new").onclick = () => editSchedule();
+document.getElementById("schedule-form").oninput = updateScheduleSave;
+document.getElementById("schedule-form").onchange = updateScheduleSave;
+document.getElementById("schedule-enabled").onclick = event => {
+  setEnabled(event.currentTarget.getAttribute("aria-pressed") !== "true");
+  updateScheduleSave();
+};
+document.getElementById("schedule-new").onclick = () => { if (canLeaveSchedule()) editSchedule(); };
+document.getElementById("schedule-delete").onclick = () => {
+  if (confirm("Delete automation #" + editingSchedule + "?")) changeSchedule(editingSchedule);
+};
+window.addEventListener("beforeunload", event => { if (scheduleDirty()) event.preventDefault(); });
 document.getElementById("schedule-form").onsubmit = event => {
   event.preventDefault();
   if (!scheduleFolders.length) {
-    byId("schedule-status").textContent = "Select folders in Library first.";
+    byId("schedule-status").textContent = "Select at least one folder.";
     return;
   }
-  const frequency = byId("frequency").value;
-  const profile = byId("schedule-profile");
-  const body = {
-    library: scheduleLibrary, folders: scheduleFolders, profile_id: Number(profile.value),
-    enabled: byId("schedule-enabled").checked, write: byId("schedule-write").checked,
-    frequency, day: frequency === "daily" ? null : Number(byId("schedule-day").value),
-    time: byId("schedule-time").value
-  };
+  const body = readSchedule();
   if (body.enabled && body.write && !confirm("Allow recurring ReplayGain writes with " +
-      profile.selectedOptions[0].text + " (including future profile edits) in these folders and subfolders?\n" +
+      byId("schedule-profile").selectedOptions[0].text + " (including future profile edits) in these folders and subfolders?\n" +
       scheduleFolders.map(p => "/" + p).join("\n"))) return;
+  byId("schedule-save").disabled = true;
   changeSchedule(editingSchedule, body);
 };
