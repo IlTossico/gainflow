@@ -4,7 +4,6 @@ const byId = id => document.getElementById(id);
 const analyze = byId("analyze");
 const full = byId("full");
 let pending = false;
-const cancel = byId("cancel");
 let latest = {};
 let rows = [];
 let requestId = 0;
@@ -48,6 +47,37 @@ byId("navigation").onclick = event => {
 };
 compactScreen.onchange = restoreSidebar;
 restoreSidebar();
+
+// Shared confirmation dialog. Resolves true only through the action button.
+function ask({title, body = [], action, kind, danger = false, check = false}) {
+  const dialog = byId("ask");
+  const ok = byId("ask-ok");
+  const yes = byId("ask-yes");
+  byId("ask-title").textContent = title;
+  byId("ask-body").replaceChildren(...[body].flat().map(item =>
+    typeof item === "string" ? element("p", item) : item));
+  byId("ask-check").hidden = !check;
+  yes.checked = false;
+  yes.onchange = () => { ok.disabled = check && !yes.checked; };
+  yes.onchange();
+  ok.textContent = action;
+  ok.dataset.kind = kind;
+  ok.classList.toggle("danger", danger);
+  ok.onclick = () => dialog.close("ok");
+  byId("ask-cancel").onclick = () => dialog.close();
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise(resolve => {
+    dialog.onclose = () => resolve(dialog.returnValue === "ok");
+  });
+}
+window.addEventListener("hashchange", () => byId("ask").close());
+
+function textList(items) {
+  const list = element("ul", "", "ask-list");
+  list.append(...items.map(item => element("li", item)));
+  return list;
+}
 
 function metrics(items) {
   return items.map(([name, value, style = ""]) => {
@@ -104,7 +134,10 @@ function navigate() {
   if (latest.state && name === "dashboard") loadDashboard();
   else clearTimeout(activityTimer);
 }
-window.addEventListener("hashchange", navigate);
+window.addEventListener("hashchange", () => {
+  byId("notice").textContent = "";
+  navigate();
+});
 
 let folderTree;
 let chart, gainChart;
@@ -174,7 +207,7 @@ function scopeTracks() {
     selected().length ? rows.filter(row => inFolders(row.path)).map(row => row.path) : [];
 }
 
-function runAction(key, again = false) {
+async function runAction(key, again = false) {
   if (latest.state === "running") {
     if (initiator(latest) === key) cancelOperation();
     return;
@@ -185,7 +218,13 @@ function runAction(key, again = false) {
   const tracks = [...checkedTracks];
   if (key === "combined") return tagAction("Analyze and Apply", tracks.length ? tracks : selected());
   const fresh = key === "full";
-  if (fresh && !confirm("Measure the selection and related album members again? Music files will remain unchanged.")) return;
+  if (fresh) {
+    const version = contextVersion;
+    const library = latest.library;
+    if (!await ask({title: "Run a full scan?", action: "Full scan", kind: "scan",
+      body: "Measure the selection and related album members again. Music files will remain unchanged."})) return;
+    if (pending || latest.state === "running" || latest.library !== library || contextVersion !== version) return;
+  }
   invalidateContext();
   submit("jobs", {...(tracks.length ? {tracks} : {folders: selected()}), full: fresh, confirmed: fresh});
 }
@@ -302,7 +341,7 @@ function createFolderTree(id, statusId, onSelect) {
     key: "f" + encodeURIComponent(path), title: path.split("/").pop() || "Entire library", lazy: true, tooltip: path || "Entire library"
   });
   const status = byId(statusId);
-  status.textContent = "";
+  say(status, "");
   const tree = new mar10.Wunderbaum({
     // Hide the header in app.css. Wunderbaum otherwise serializes an inline
     // style when rebuilding the tree, which the page's CSP correctly blocks.
@@ -318,10 +357,10 @@ function createFolderTree(id, statusId, onSelect) {
     lazyLoad: async ({node}) => {
       try {
         const paths = await api("folders?path=" + node.key.slice(1));
-        status.textContent = paths.length ? "" : "No subfolders";
+        say(status, paths.length ? "" : "No subfolders");
         return paths.map(path => ({...folder(path), selected: !!node.selected}));
       } catch (error) {
-        status.textContent = error.message + ". Reopen to retry.";
+        say(status, error.message + ". Reopen to retry.", "error");
         throw error;
       }
     },
@@ -378,7 +417,8 @@ function plot(id, labels, bins, colors) {
   return new Chart(canvas, {
     type: "bar",
     data: {labels, datasets: [{label: "Tracks", data: bins,
-      backgroundColor: ctx => token(colors[ctx.dataIndex] ?? "--accent"), maxBarThickness: 72}]},
+      backgroundColor: ctx => token(colors[ctx.dataIndex] ?? "--accent"), maxBarThickness: 72,
+      borderRadius: 8, borderSkipped: false}]},
     options: {animation: false, maintainAspectRatio: false, plugins: {legend: {display: false}},
       scales: {x: {grid: {display: false}, ticks: {color, font, autoSkip: false, maxRotation: 65}},
         y: {grid: {color: () => token("--tblr-border-color")}, beginAtZero: true, ticks: {color, font, precision: 0}}}}
@@ -398,7 +438,7 @@ function renderDashboard(data) {
   coverage("analysis-coverage", "analyzed", analyzed, total, (total - analyzed) + " not analyzed");
   const unknown = total - (c.tagged || 0) - (c.untagged || 0);
   coverage("tag-coverage", "with recorded tags", c.tagged || 0, total,
-    (c.untagged || 0) + " without · " + unknown + " unknown · Presence only, including partial tags");
+    (c.untagged || 0) + " without · " + unknown + " unknown");
   const formats = Object.entries(data.formats).sort((a, b) => b[1] - a[1]);
   byId("audio-formats").replaceChildren(...formats.map(([name, count]) => {
     const row = element("div", "", "format-row");
@@ -434,11 +474,27 @@ function renderHealth(data) {
     ["Up to date", h.current || 0, "current"], ["Outdated tags", h.outdated || 0, "outdated"],
     ["Missing tags", h.missing || 0, "missing"], ["Clipping risk", h.risk || 0, "risk"],
     ["Albums at risk", h.albumRisk ?? data.albumRisk, "risk"], ["Gain limited", h.limited || 0, "outdated"],
-    ["Skipped", c.skipped || 0, "missing"], ["Errors", c.error || 0, "risk"],
-    ["Tag changes", h.changes ?? ((h.missing || 0) + (h.outdated || 0))]
+    ["Skipped", c.skipped || 0, "missing"], ["Errors", c.error || 0, "risk"]
   ];
-  if (previewHealth) items.push(["Excluded", h.excluded], ["Album deferred", h.deferred]);
-  byId("health").replaceChildren(...metrics(items));
+  if (previewHealth) items.push(["Tag changes", h.changes ?? (h.missing + h.outdated)],
+    ["Excluded", h.excluded], ["Album deferred", h.deferred]);
+  // Zero is not a warning: keep the status colour for real counts only.
+  const groups = metrics(items.map(([name, value, style]) => [name, value, value ? style : ""]));
+  const filters = {Skipped: "All skipped", Errors: "Error"};
+  // The filters read saved results, so preview counts are not linked.
+  if (!previewHealth) Object.assign(filters, {"Missing tags": "missing", "Clipping risk": "risk"});
+  items.forEach(([name, value], i) => {
+    if (!value || !filters[name]) return;
+    const link = element("a", name);
+    link.href = "#library";
+    link.onclick = () => {
+      byId("filter").value = "";
+      byId("status-filter").value = filters[name];
+      filterResults();
+    };
+    groups[i].firstChild.replaceChildren(link);
+  });
+  byId("health").replaceChildren(...groups);
 }
 
 async function loadDashboard() {
@@ -600,32 +656,7 @@ function update(job) {
   showOperation(job);
   byId("identity").textContent = job.library;
   const running = job.state === "running";
-  const bar = document.querySelector("main > aside progress");
-  cancel.hidden = !running;
-  cancel.disabled = running && cancelling === job.id;
-  bar.hidden = !running;
   controls();
-  if (job.total) {
-    bar.max = job.total;
-    bar.value = job.processed;
-  } else bar.removeAttribute("value");
-  const percent = job.total ? Math.floor(100 * job.processed / job.total) + "% · " : "";
-  const operation = byId("job");
-  if (job.id) {
-    const name = job.snapshot.operation !== "Analyze" ? job.snapshot.operation : job.snapshot.full ? "Full scan" : "Scan";
-    operation.replaceChildren(name + " #" + job.id + " · ", jobStatus(job.state),
-      " · " + percent + job.processed + "/" + (job.total ?? "?"));
-  } else operation.textContent = "Ready to analyze";
-  byId("activity").textContent = job.id ? [
-    job.snapshot.profile + " · " + job.snapshot.target + " LUFS", job.activity,
-    job.verified != null && job.verified + " verified", job.unchanged != null && job.unchanged + " unchanged",
-    job.measured + " measured", (job.reused ?? 0) + " reused",
-    job.risk != null && job.risk + " tracks at risk", job.album_risk != null && job.album_risk + " albums at risk",
-    job.limited != null && job.limited + " limited",
-    job.excluded != null && job.excluded + " excluded",
-    (job.removed ?? 0) + " removed", job.skipped + " skipped", job.error + " errors",
-    job.deferred + " deferred", job.eta != null && "ETA " + job.eta + " s"
-  ].filter(Boolean).join(" · ") : "";
   if (first || !running) {
     ++requestId;
     ++dashboardRequest;
@@ -647,23 +678,26 @@ async function submit(url, body) {
   pending = true;
   controls();
   byId("notice").textContent = "";
-  byId("maintenance").textContent = "";
+  say(byId("maintenance"), "");
   try {
     const submitted = await api(url, {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({...body, library: latest.library})});
     if (url === "jobs" && version === contextVersion) analysisTicket = {id: submitted.id, version};
     update(await api("jobs/latest"));
-    if (body.action && body.action !== "keep") byId("maintenance").textContent = body.action === "clear"
-      ? "Analysis cleared. Job history preserved." : "New library ready. Select folders in Library.";
+    if (body.action && body.action !== "keep") say(byId("maintenance"), body.action === "clear"
+      ? "Analysis cleared. Job history preserved." : "New library ready. Select folders in Library.", "ok");
     return true;
   } catch (error) {
-    byId("notice").textContent = byId("moved-status").textContent = error.message;
+    byId("moved-status").textContent = error.message;
+    say(byId(url === "library" ? "maintenance" : "notice"), error.message, "error");
   } finally {
     pending = false;
     controls();
   }
 }
 async function maintain(action) {
+  // Show the outcome beside the button that was used.
+  if (action !== "keep") byId(action).parentElement.append(byId("maintenance"));
   if (!await submit("library", {action, confirmed: true})) return;
   for (const id of ["clear-yes", "replace-yes", "moved-yes"]) byId(id).checked = false;
   if (action !== "clear") byId("moved").close();
@@ -679,7 +713,6 @@ async function cancelOperation() {
   const jobId = latest.id;
   cancelling = jobId;
   controls();
-  cancel.disabled = true;
   try {
     await api("jobs/" + jobId + "/cancel", {method: "POST"});
   } catch (error) {
@@ -693,11 +726,8 @@ async function cancelOperation() {
       cancelling = null;
       controls();
     }
-  } finally {
-    cancel.disabled = cancelling === latest.id && latest.state === "running";
   }
 }
-cancel.onclick = cancelOperation;
 initWorkspace();
 navigate();
 initFolders();

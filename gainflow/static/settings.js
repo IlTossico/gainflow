@@ -73,7 +73,7 @@ settings().then(data => {
   workers.disabled = themeToggle.disabled = false;
 }).catch(() => {
   engine.textContent = "Status unavailable";
-  message.textContent = "Could not load settings. Reload to retry.";
+  say(message, "Could not load settings. Reload to retry.", "error");
 });
 
 form.oninput = () => {
@@ -85,11 +85,11 @@ form.onsubmit = async event => {
   event.preventDefault();
   const draft = readSettingsForm();
   if (!draft.formats.length) {
-    message.textContent = "Enable at least one format.";
+    say(message, "Enable at least one format.", "error");
     return;
   }
   button.disabled = themeToggle.disabled = workers.disabled = globalFormats.parentElement.disabled = true;
-  message.textContent = "Saving…";
+  say(message, "Saving…");
   try {
     const saved = await settings({
       method: "PUT",
@@ -100,9 +100,9 @@ form.onsubmit = async event => {
     savedSettings = JSON.stringify(draft);
     invalidateContext();
     controls();
-    message.textContent = "Settings saved.";
+    say(message, "Settings saved.", "ok");
   } catch {
-    message.textContent = "Save failed. Try again.";
+    say(message, "Save failed. Try again.", "error");
   } finally {
     themeToggle.disabled = workers.disabled = globalFormats.parentElement.disabled = false;
     updateSettingsSave();

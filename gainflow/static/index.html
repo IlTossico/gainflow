@@ -38,14 +38,6 @@
     </footer>
   </aside>
   <main>
-    <aside class="card card-body mb-4" aria-label="Latest analysis">
-      <div class="d-flex gap-3 align-items-center">
-        <strong id="job" role="status">Connecting…</strong>
-        <button id="cancel" class="btn btn-sm ms-auto" hidden>Cancel</button>
-      </div>
-      <progress class="w-100 my-2" aria-label="Analysis progress" hidden></progress>
-      <div id="activity" class="text-secondary font-monospace"></div>
-    </aside>
     <div id="connection" role="status"></div>
     <div id="notice" role="alert" class="text-danger"></div>
     <section id="dashboard" hidden>
@@ -63,23 +55,37 @@
           <div class="plot"><canvas id="gain-chart" role="img"></canvas></div>
         </section>
         <section class="panel">
-          <h2>Library health</h2>
+          <div class="block-title">
+            <h2>Library health</h2>
+            <details class="hint"><summary aria-label="About library health"></summary><div>
+              <h3>Missing tags</h3><p>Analyzed tracks that lack at least one proposed tag, including partial sets. Tag coverage counts only tracks with no recorded tags.</p>
+              <h3>Track lists</h3><p>Select an underlined name to list those tracks in Library.</p>
+            </div></details>
+          </div>
           <dl id="health"></dl>
         </section>
       </div>
       <div class="composition">
         <section class="panel"><h2>Analysis coverage</h2><div id="analysis-coverage"></div></section>
-        <section class="panel"><h2>Tag coverage</h2><div id="tag-coverage"></div></section>
+        <section class="panel">
+          <div class="block-title">
+            <h2>Tag coverage</h2>
+            <details class="hint"><summary aria-label="About tag coverage"></summary><div>
+              <h3>Recorded tags</h3><p>Presence only, including partial tags. Unknown tracks have not been read yet.</p>
+            </div></details>
+          </div>
+          <div id="tag-coverage"></div>
+        </section>
         <section class="panel"><h2>Audio formats</h2><div id="audio-formats"></div></section>
       </div>
       <div class="scheduling">
         <section class="panel"><h2>Next automation</h2><div id="next-automation"></div></section>
         <section class="panel"><h2>Last full scan</h2><div id="last-scan"></div></section>
+        <section class="panel">
+          <h2>Last operation</h2>
+          <div id="latest-summary" role="status"></div>
+        </section>
       </div>
-      <section class="panel">
-        <h2>Last operation</h2>
-        <div id="latest-summary" role="status"></div>
-      </section>
     </section>
     <section id="library">
       <div class="library-heading">
@@ -159,6 +165,7 @@
               <select id="status-filter" aria-label="Filter by status" class="form-select form-select-sm">
                 <option value="">All statuses</option>
               </select>
+              <button type="button" id="clear-filter" class="with-icon" disabled>Clear filter</button>
               <details id="columns"><summary class="with-icon">Columns</summary><div><small id="column-note" role="status"></small></div></details>
             </div>
             <div id="selection" hidden>
@@ -227,10 +234,10 @@
           </fieldset>
           <div class="panel profile-actions">
             <button id="schedule-save" disabled>Save automation</button>
+            <span role="status" id="schedule-status"></span>
             <span class="text-secondary">Saving does not run a scan.</span>
             <div><button type="button" id="schedule-delete" disabled>Delete</button></div>
           </div>
-          <div id="schedule-status" role="status"></div>
         </form>
       </div>
     </section>
@@ -337,13 +344,13 @@
           </section>
           <div class="panel profile-actions">
             <button type="submit" id="save-profile" disabled>Save profile</button>
+            <span role="status" id="profile-status"></span>
             <span class="text-secondary">Saving only changes this profile. No files are modified.</span>
             <div>
               <button type="button" id="copy-profile">Duplicate</button>
               <button type="button" id="delete-profile">Delete</button>
             </div>
           </div>
-          <div role="status" id="profile-status"></div>
           <a class="profile-docs" href="https://github.com/complexlogic/rsgain" rel="noopener noreferrer" target="_blank">rsgain documentation</a>
         </form>
       </div>
@@ -421,6 +428,15 @@
       </div>
     </section>
   </main>
+  <dialog id="ask" aria-labelledby="ask-title">
+    <h2 id="ask-title"></h2>
+    <div id="ask-body"></div>
+    <label class="option" id="ask-check"><input type="checkbox" id="ask-yes"> Yes</label>
+    <div class="ask-actions">
+      <button type="button" id="ask-cancel" autofocus>Cancel</button>
+      <button type="button" id="ask-ok"></button>
+    </div>
+  </dialog>
   <dialog id="moved" aria-labelledby="moved-title">
     <h2 id="moved-title">The music folder has changed</h2>
     <p>Is this a different music collection? Replacing the library cannot be undone.</p>

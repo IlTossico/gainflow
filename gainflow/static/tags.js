@@ -51,23 +51,29 @@ async function tagAction(operation, paths, source) {
     const s = plan.snapshot;
     if (!source && (contextVersion !== version || latest.id !== reviewedJob)) throw new Error("Selection changed. Review again.");
     const targets = individual ? paths : s.scope;
-    const scope = targets.slice(0, 8).map(path => path || "Entire library");
-    if (targets.length > 8) scope.push("… and " + (targets.length - 8) + " more");
     const action = operation === "Remove" ? "Remove gain and peak fields for enabled modes." :
       source ? "Restore saved fields from job #" + source + "." :
       "Add missing gain and peak fields and overwrite conflicting values.";
     const folderNames = selected();
     const folderReview = folderNames.slice(0, 8).map(p => "/" + p).join(", ") +
       (folderNames.length > 8 ? " … (" + folderNames.length + " folders)" : "");
-    const review = [operation + " · " + s.profile + " · " + s.target + " LUFS",
-      s.mode + " · " + s.clipping + " clipping · " + s.formats.join(" "),
-      source ? "Restore verified changes" : checkedTracks.size ? "Checked tracks only" :
-        "Selected folders · " + folderReview,
-      plan.count + " files reviewed · up to " + plan.candidates + " candidates",
-      action, ...scope,
-      "Only complete selected albums can change album tags. Files can fail individually.",
-      "Back up your music first. Rollback is not a backup. Continue?"];
-    if (!confirm(review.join("\n"))) return;
+    const facts = element("dl", "", "effects");
+    for (const [name, value] of [
+      ["Profile", s.profile + " · " + s.target + " LUFS"],
+      ["Tags", s.mode + " · " + s.clipping + " clipping · " + s.formats.join(" ")],
+      ["Scope", source ? "Restore verified changes" : checkedTracks.size ? "Checked tracks only" :
+        "Selected folders · " + folderReview],
+      ["Files", plan.count + " reviewed · up to " + plan.candidates + " candidates"]
+    ]) facts.append(element("dt", name), element("dd", value));
+    const remove = operation === "Remove";
+    const label = remove ? "Remove gain" : operation === "Apply" ? "Apply gain" :
+      operation === "Analyze and Apply" ? "Analyze & Apply" : operation;
+    if (!await ask({title: label + "?", action: label, danger: remove, check: remove,
+      kind: remove ? "remove" : source ? "restore" : "apply",
+      body: [facts, action, textList(targets.map(path => path || "Entire library")),
+        "Only complete selected albums can change album tags. Files can fail individually.",
+        "Back up your music first. Rollback is not a backup."]})) return;
+    if (!source && (contextVersion !== version || latest.id !== reviewedJob)) throw new Error("Selection changed. Review again.");
     await api("tag-jobs", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({token: plan.token, confirmed: true})});
     checkedTracks.clear();
@@ -306,21 +312,27 @@ async function loadHistory() {
     showHistoryJob();
     tagControls();
   } catch (error) {
-    if (id === historyRequest) byId("history-status").textContent = error.message;
+    if (id === historyRequest) say(byId("history-status"), error.message, "error");
   }
 }
 
 async function deleteHistory() {
-  if (!historyHead || !confirm("Permanently delete ALL job history and automation events across all libraries? This removes rollback records. You will no longer be able to restore past tag changes. Music and current analysis will stay unchanged.")) return;
+  if (!historyHead) return;
+  // Delete only what existed when the question was asked.
+  const head = {...historyHead};
+  if (!await ask({title: "Delete all history?", action: "Delete all history", kind: "delete", danger: true, check: true,
+    body: ["Permanently delete ALL job history and automation events across all libraries.",
+      "This removes rollback records. You will no longer be able to restore past tag changes.",
+      "Music and current analysis will stay unchanged."]})) return;
   const status = byId("history-status");
   byId("delete-history").disabled = true;
   try {
     await api("history", {method: "DELETE", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({...historyHead, confirm_rollback_loss: true})});
-    status.textContent = "History and rollback records deleted.";
+      body: JSON.stringify({...head, confirm_rollback_loss: true})});
+    say(status, "History and rollback records deleted.", "ok");
     update(await api("jobs/latest"));
   } catch (error) {
-    status.textContent = error.message;
+    say(status, error.message, "error");
     loadHistory();
   }
 }

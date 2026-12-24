@@ -26,8 +26,8 @@ function editorDirty() {
   return savedDraft !== "" && (copiedDraft || JSON.stringify(readEditor()) !== savedDraft);
 }
 
-function canDiscard() {
-  return !editorDirty() || confirm("Discard unsaved profile changes?");
+async function canDiscard() {
+  return !editorDirty() || ask({title: "Discard unsaved profile changes?", action: "Discard", kind: "delete", danger: true});
 }
 
 function updateSave() {
@@ -42,8 +42,8 @@ function listProfiles() {
     button.append(element("strong", p.name), element("span",
       [p.target + " LUFS", [p.track && "Track", p.album && "Album"].filter(Boolean).join(" + "),
        p.clipping + " clipping"].join(" · ")));
-    button.onclick = () => {
-      if (p.id !== editingId && canDiscard()) showEditor(p);
+    button.onclick = async () => {
+      if (p.id !== editingId && await canDiscard()) showEditor(p);
     };
     const item = element("li", "");
     item.append(button);
@@ -70,7 +70,7 @@ function showEditor(profile, copy = false) {
     label.append(box, " " + ext.slice(1).toUpperCase());
     return label;
   }));
-  byId("profile-status").textContent = draft ? "Unsaved profile" : "";
+  say(byId("profile-status"), draft ? "Unsaved profile" : "");
   savedDraft = JSON.stringify(readEditor());
   updateSave();
   listProfiles();
@@ -107,10 +107,10 @@ function initProfiles() {
   const form = byId("profile-form");
   byId("profile").onchange = e => selectProfile(e.target.value);
   form.oninput = updateSave;
-  byId("new-profile").onclick = () => { if (canDiscard()) showEditor(); };
-  byId("copy-profile").onclick = () => {
+  byId("new-profile").onclick = async () => { if (await canDiscard()) showEditor(); };
+  byId("copy-profile").onclick = async () => {
     const p = savedProfiles.find(p => p.id === editingId);
-    if (p && canDiscard()) showEditor(p, true);
+    if (p && await canDiscard()) showEditor(p, true);
   };
   document.querySelector('#library a[href="#profiles"]').addEventListener("click", () => {
     const p = selectedProfile();
@@ -122,7 +122,7 @@ function initProfiles() {
     const id = editingId;
     const body = readEditor();
     if (!body.name || !body.formats.length || !(body.track || body.album)) {
-      status.textContent = "Enter a name, choose a gain mode and enable at least one format.";
+      say(status, "Enter a name, choose a gain mode and enable at least one format.", "error");
       return;
     }
     byId("save-profile").disabled = true;
@@ -133,22 +133,23 @@ function initProfiles() {
       });
       await loadProfiles(result.id);
       showEditor(savedProfiles.find(p => p.id === result.id));
-      status.textContent = "Profile saved.";
+      say(status, "Profile saved.", "ok");
     } catch (error) {
-      status.textContent = error.message;
+      say(status, error.message, "error");
       updateSave();
     }
   };
   byId("delete-profile").onclick = async () => {
     const p = savedProfiles.find(p => p.id === editingId);
-    if (!p || !confirm("Delete “" + p.name + "”? Historical jobs keep their settings.")) return;
+    if (!p || !await ask({title: "Delete “" + p.name + "”?", action: "Delete profile", kind: "delete", danger: true,
+      body: "Historical jobs keep their settings."})) return;
     try {
       await api("profiles/" + p.id, {method: "DELETE"});
       await loadProfiles(p.id);
       showEditor(selectedProfile());
-      status.textContent = "Profile deleted.";
+      say(status, "Profile deleted.", "ok");
     } catch (error) {
-      status.textContent = error.message;
+      say(status, error.message, "error");
     }
   };
   loadProfiles().then(() => showEditor(selectedProfile()))

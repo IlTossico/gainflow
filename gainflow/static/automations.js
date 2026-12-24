@@ -65,8 +65,8 @@ function scheduleDirty() {
   return scheduleDraft !== "" && JSON.stringify(readSchedule()) !== scheduleDraft;
 }
 
-function canLeaveSchedule() {
-  return !scheduleDirty() || confirm("Discard unsaved automation changes?");
+async function canLeaveSchedule() {
+  return !scheduleDirty() || ask({title: "Discard unsaved automation changes?", action: "Discard", kind: "delete", danger: true});
 }
 
 function updateScheduleSave() {
@@ -100,8 +100,8 @@ function listSchedules() {
       element("span", row.folders.map(p => "/" + p).join(" · ")),
       element("span", next));
     if (row.write) button.append(element("span", "Writes tags", "writes-tags"));
-    button.onclick = () => {
-      if (row.id !== editingSchedule && canLeaveSchedule()) editSchedule(row);
+    button.onclick = async () => {
+      if (row.id !== editingSchedule && await canLeaveSchedule()) editSchedule(row);
     };
     const item = element("li", "");
     item.append(button);
@@ -121,7 +121,7 @@ function editSchedule(row) {
   byId("schedule-time").value = row?.time ?? "";
   setEnabled(row?.enabled ?? true);
   byId(row?.write ? "schedule-write" : "schedule-scan").checked = true;
-  byId("schedule-status").textContent = scheduleStale ? "Library replaced · create a new automation." : "";
+  say(byId("schedule-status"), scheduleStale ? "Library replaced · create a new automation." : "");
   showTree(row?.folders ?? []);
   scheduleDraft = JSON.stringify(readSchedule());
   updateScheduleSave();
@@ -138,9 +138,9 @@ async function changeSchedule(id, body) {
     scheduleDraft = "";
     await loadSchedules();
     editSchedule(body ? scheduleRows.find(row => row.id === result.id) : undefined);
-    status.textContent = body ? "Automation saved." : "Automation deleted.";
+    say(status, body ? "Automation saved." : "Automation deleted.", "ok");
   } catch (error) {
-    status.textContent = error.message;
+    say(status, error.message, "error");
     updateScheduleSave();
   }
 }
@@ -168,7 +168,7 @@ async function loadSchedules() {
       ? "Server time · " + data.timezone + " · " + data.local.replace("T", " ")
       : "Scheduling unavailable. Check the server time zone.";
   } catch (error) {
-    byId("schedule-status").textContent = error.message;
+    say(byId("schedule-status"), error.message, "error");
   }
   scheduleRefresh = setTimeout(() => {
     if (!byId("automations").hidden) loadSchedules();
@@ -189,21 +189,27 @@ document.getElementById("schedule-enabled").onclick = event => {
   setEnabled(event.currentTarget.getAttribute("aria-pressed") !== "true");
   updateScheduleSave();
 };
-document.getElementById("schedule-new").onclick = () => { if (canLeaveSchedule()) editSchedule(); };
-document.getElementById("schedule-delete").onclick = () => {
-  if (confirm("Delete automation #" + editingSchedule + "?")) changeSchedule(editingSchedule);
+document.getElementById("schedule-new").onclick = async () => { if (await canLeaveSchedule()) editSchedule(); };
+document.getElementById("schedule-delete").onclick = async () => {
+  const id = editingSchedule;
+  if (await ask({title: "Delete automation #" + id + "?", action: "Delete automation", kind: "delete", danger: true})) {
+    changeSchedule(id);
+  }
 };
 window.addEventListener("beforeunload", event => { if (scheduleDirty()) event.preventDefault(); });
-document.getElementById("schedule-form").onsubmit = event => {
+document.getElementById("schedule-form").onsubmit = async event => {
   event.preventDefault();
   if (!scheduleFolders.length) {
-    byId("schedule-status").textContent = "Select at least one folder.";
+    say(byId("schedule-status"), "Select at least one folder.", "error");
     return;
   }
   const body = readSchedule();
-  if (body.enabled && body.write && !confirm("Allow recurring ReplayGain writes with " +
-      byId("schedule-profile").selectedOptions[0].text + " (including future profile edits) in these folders and subfolders?\n" +
-      scheduleFolders.map(p => "/" + p).join("\n"))) return;
+  const id = editingSchedule;
+  if (body.enabled && body.write && !await ask({title: "Allow recurring ReplayGain writes?",
+    action: "Save automation", kind: "save",
+    body: ["Each run writes tags with " + byId("schedule-profile").selectedOptions[0].text +
+      " (including future profile edits) in these folders and subfolders:",
+      textList(body.folders.map(p => "/" + p))]})) return;
   byId("schedule-save").disabled = true;
-  changeSchedule(editingSchedule, body);
+  changeSchedule(id, body);
 };

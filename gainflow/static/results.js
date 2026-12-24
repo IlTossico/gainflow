@@ -1,5 +1,11 @@
 "use strict";
 
+// Page message with a shared look: "error", "ok" or plain when no kind is given.
+function say(node, text, kind = "") {
+  node.textContent = text;
+  node.dataset.kind = kind;
+}
+
 const fields = [
   ["Path", "path", 260], ["Artist", "artist"], ["Title", "title"], ["Album", "album"],
   ["Status", "status", 230], ["Track LUFS", "lufs"], ["Peak", "peak"],
@@ -33,6 +39,9 @@ function detailRow(row) {
   };
   return {
     label: trackState(row), path: row.path, artist: row.artist, title: row.title, album: row.album, status,
+    missing: !!row.missing_tags,
+    risk: !!row.measurement && !row.stale &&
+      !!("risk" in (row.assessment || {}) ? row.assessment.risk : row.measurement.limited),
     lufs: track?.lufs, peak: track?.peak, gain: showTrack ? track?.gain : null,
     albumLufs: album?.lufs, albumPeak: album?.peak, albumGain: showAlbum ? album?.gain : null,
     detail: [detail("Track", track), detail("Album", album)].filter(Boolean).join("\n"),
@@ -106,7 +115,9 @@ function filterResults(reset = true) {
   countCatalogScope();
   const query = byId("filter").value.trim().toLowerCase();
   const status = byId("status-filter").value;
-  resultTable.setFilter(row => inFolders(row.path) && (!status || row.label === status) &&
+  const matchesStatus = row => !status || (status === "missing" || status === "risk" ? row[status] : status === "All skipped" ?
+    row.label === "Skipped" || row.label === "Unsupported" : row.label === status);
+  resultTable.setFilter(row => inFolders(row.path) && matchesStatus(row) &&
     (!query || row.label.toLowerCase().includes(query) || matchesFilter(row, query)));
   controls();
 }
@@ -123,6 +134,7 @@ function syncSelection() {
   byId("totals").textContent = rows.length + " total · " +
     (total !== rows.length ? total + " filtered · " : "") + count + " selected";
   byId("export").disabled = !total;
+  byId("clear-filter").disabled = !byId("filter").value && !byId("status-filter").value;
   syncVisibleChecks();
 }
 
@@ -383,7 +395,7 @@ function initResults() {
         if (field === "title" && !value) value = cell.getData().path.split("/").pop();
         if (Number.isFinite(value)) value = value.toFixed(field.toLowerCase().includes("peak") ? 6 : 2);
         const node = element("span", value || "—", numeric ? "font-monospace" : "");
-        node.title = node.textContent;
+        node.title = field === "title" ? cell.getData().path : node.textContent;
         return node;
       }
     });
@@ -400,6 +412,9 @@ function initResults() {
   for (const state of Object.keys(states)) {
     if (state !== "Processing") byId("status-filter").add(new Option(state, state));
   }
+  byId("status-filter").add(new Option("Skipped + unsupported", "All skipped"));
+  byId("status-filter").add(new Option("Missing tags", "missing"));
+  byId("status-filter").add(new Option("Clipping risk", "risk"));
   resultTable = new Tabulator("#results", {
     index: "path", height: "100%", renderVertical: "virtual", columns,
     rowFormatter: trackDetails, placeholder: "No matching results", layout: "fitData", resizableColumnGuide: true
@@ -447,6 +462,11 @@ function initResults() {
     filterTimer = setTimeout(filterResults, 160);
   };
   byId("status-filter").onchange = () => filterResults();
+  byId("clear-filter").onclick = () => {
+    clearTimeout(filterTimer);
+    byId("filter").value = byId("status-filter").value = "";
+    filterResults();
+  };
   byId("export").onclick = () => {
     const blob = new Blob(["\uFEFF", csvContent(activeResults())], {type: "text/csv;charset=utf-8"});
     const link = document.createElement("a");

@@ -733,6 +733,29 @@ Owner review follow-up (2026-12-24):
 - Owner request: Clear and Replace require a "Yes" checkbox (replaces the browser confirm), with "Removes / Keeps" lists.
 - Checks: concatenated script syntax check, `git diff --check`, Compose rebuild. Disposable container: path change detected, clear keeps the warning, keep and replace dismiss it. No browser test.
 
+### UI follow-up — Dashboard alignment and Library path tooltip (implemented, owner review pending)
+
+- Owner approved changes to both final pages: Dashboard headings and spacing match the other pages (width stays full); tag coverage and health notes in "?"; zero counts uncoloured; next automation, last full scan and last operation in one row (owner may revert this one); Errors and Skipped open Library filtered; "Tag changes" only during a preview; full path on Title hover.
+- Library status filter gained "Skipped + unsupported", matching the Dashboard "Skipped" count. Checked folders still limit the filtered list.
+- "Clear filter" button beside the status filter (grey when nothing to clear; folder checks kept); status filter widened to 200px.
+- "Missing tags" and "Clipping risk" also open Library filtered (two new status filter entries; `/api/results` adds `missing_tags`; not linked during a preview).
+- Files: `index.html`, `app.css`, `library.js`, `results.js`.
+- Checks: `node --check`, `git diff --check`, Compose rebuild, HTTP 200. No browser test.
+
+### UI phase 7 — Shared confirmation dialog (implemented, owner review pending)
+
+- Issue #1, owner decisions: one dialog for all confirmations, Library included; "Yes" checkbox only for delete history and remove gain; tag review in blocks with a scrollable list (now complete, not cut at 8); action-named button, red for deletions and removals, Cancel focused; full scan still asks. The browser's leave-page warning is unchanged.
+- State is rechecked after the dialog closes, since it no longer blocks page updates. No backend change.
+- Files: `index.html`, `app.css`, `library.js`, `tags.js`, `profiles.js`, `automations.js`.
+- Checks: `node --check`, `git diff --check`, Compose rebuild, HTTP 200. No browser or functional test.
+
+### UI phase 8 — Messages and consistency (implemented, owner review pending)
+
+- Issue #1, owner approved: top error cleared on page change; errors red and successes green with icons; Profiles, Automations and Clear/Replace messages shown beside their buttons (History stays on top); Library title aligned with other pages, panels unchanged; hidden legacy job banner removed.
+- Files: `index.html`, `app.css`, `library.js`, `results.js`, `profiles.js`, `automations.js`, `tags.js`, `settings.js`.
+- Owner request: thicker rounded Dashboard bars (coverage 16px, formats 10px); rounded chart columns (8px).
+- Checks: `node --check`, `git diff --check`, Compose rebuild, HTTP 200. No browser or functional test.
+
 ## 16. Handoff and completion
 
 **Checkpoint procedure** (automatic, no user request):

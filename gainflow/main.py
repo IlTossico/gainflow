@@ -250,6 +250,7 @@ def results():
         proposals = saved_proposals(row)
         if proposals is not None:
             row["tag_changes"] = any(p["change"] != "same" for p in proposals.values())
+            row["missing_tags"] = any(p["change"] == "absent" for p in proposals.values())
     return rows
 
 
