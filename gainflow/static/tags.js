@@ -3,11 +3,15 @@
 const checkedTracks = new Set();
 let historyHead = null;
 let historyRequest = 0;
+let historyJobs = [];
+let historySelected = null;
+const restoreSkipped = new Set();
+let historyTable;
 
 function tagControls() {
   const busy = pending || latest.state === "running" || !latest.library;
   byId("delete-history").disabled = busy || !historyHead;
-  for (const button of document.querySelectorAll("#operations button")) button.disabled = busy;
+  for (const button of document.querySelectorAll("#history-detail button")) button.disabled = busy || !!button.dataset.unavailable;
 }
 
 function selectionCell(path) {
@@ -79,85 +83,212 @@ async function tagAction(operation, paths, source) {
   }
 }
 
-function historyCard(job) {
-  const s = job.snapshot;
-  const card = element("details", "", "card card-body");
-  const duration = jobDuration(job);
-  const heading = element("summary", "#" + job.id + " · " + s.operation + " · ");
-  heading.append(jobStatus(job.state), " · " + [s.profile,
-    job.local_start.replace("T", " "), duration, !job.active && "Previous library"].filter(Boolean).join(" · "));
-  card.append(heading);
-  const body = element("div", "", "mt-3");
-  card.append(body);
-  card.ontoggle = async () => {
-    if (!card.open) return;
-    const counts = [
-      ["processed", "processed"], ["new", "new"], ["measured", "measured"], ["reused", "reused"],
-      ["risk", "tracks at risk"], ["album_risk", "albums at risk"], ["limited", "limited"],
-      ["excluded", "excluded"], ["analysis_skipped", "analysis skips"], ["analysis_deferred", "analysis deferrals"],
-      ["verified", "verified"], ["unchanged", "unchanged"], ["skipped", "skipped"],
-      ["deferred", "deferred"], ["removed", "catalog removals"], ["error", "errors"]
-    ].filter(([key]) => job[key] != null).map(([key, label]) =>
-      job[key] + (key === "processed" && job.total != null ? "/" + job.total : "") + " " + label);
-    body.replaceChildren(
-      element("p", [s.target + " LUFS", s.mode, s.clipping, s.engine, s.workers && s.workers + " thread(s)",
-        s.formats?.join(" "), s.full && "Full scan", s.track_count && s.track_count + " selected tracks (parent folders listed)", s.automation && s.operation !== "Restore" && "Automation #" + s.automation,
-        s.source && "From #" + s.source].filter(Boolean).join(" · ")),
-      element("p", "Library " + job.library + " · " + s.scope.map(p => p || "Entire library").join(", ")),
-      element("p", counts.join(" · "), "font-monospace"),
-      element("p", job.activity, job.error ? "text-danger" : ""));
-    const files = element("div", "Loading outcomes…");
-    body.append(files);
-    try {
-      const {analysis, tags} = await api("history/" + job.id);
-      files.replaceChildren();
-      if (analysis.length) {
-        const scan = element("details", "", "mb-2");
-        scan.append(element("summary", "Analysis · " + analysis.length + " files"));
-        for (const row of analysis) {
-          scan.append(element("div", [row.path, row.reused ? "Reused" : row.state,
-            row.lufs != null && row.lufs + " LUFS", row.reason, row.deferred, row.excluded && "Excluded",
-            row.album_deferred && "Album tags deferred"].filter(Boolean).join(" · "),
-            row.state === "error" ? "text-danger" : ""));
-        }
-        files.append(scan);
-      }
-      const choices = [];
-      for (const event of tags) {
-        const line = element("label", "", "d-block py-1");
-        const outstanding = event.state === "verified" && !event.undone && !event.restores;
-        if (job.active && outstanding && !event.blocked && !event.newer) {
-          const input = document.createElement("input");
-          input.type = "checkbox";
-          input.value = event.path;
-          choices.push(input);
-          line.append(input, " ");
-        }
-        const fields = event.intent?.fields.map(k => k.replace("replaygain_", "")).join(", ");
-        line.append([event.path, event.state, fields, event.detail,
-          event.undone && "Restored by #" + event.undone, event.blocked && "Rollback blocked",
-          outstanding && event.newer && "Restore the newer change first"].filter(Boolean).join(" · "));
-        if (["error", "uncertain"].includes(event.state)) line.classList.add("text-danger");
-        files.append(line);
-      }
-      if (choices.length) {
-        const all = element("button", "Restore all eligible", "btn mt-2 me-2");
-        const some = element("button", "Restore checked", "btn mt-2");
-        all.onclick = () => tagAction("Restore", choices.map(c => c.value), job.id);
-        some.onclick = () => tagAction("Restore", choices.filter(c => c.checked).map(c => c.value), job.id);
-        files.append(all, some);
-        tagControls();
-      }
-    } catch (error) {
-      files.replaceChildren(element("p", error.message, "text-danger"));
-    }
+function panel(title) {
+  const box = element("div", "", "panel");
+  box.append(element("h2", title));
+  return box;
+}
+
+function listHistory() {
+  byId("history-list").replaceChildren(...historyJobs.map(job => {
+    const button = element("button", "");
+    button.type = "button";
+    if (job.id === historySelected) button.setAttribute("aria-current", "true");
+    const title = element("strong", "#" + job.id + " · " + job.snapshot.operation + " · ");
+    title.append(jobStatus(job.state));
+    button.append(title, element("span", job.local_start.replace("T", " ")),
+      element("span", [job.snapshot.profile, !job.active && "Previous library"].filter(Boolean).join(" · ")));
+    button.onclick = () => {
+      if (job.id === historySelected) return;
+      historySelected = job.id;
+      listHistory();
+      showHistoryJob();
+    };
+    const item = element("li", "");
+    item.append(button);
+    return item;
+  }));
+  if (!historyJobs.length) byId("history-list").append(element("li", "No jobs yet.", "empty"));
+}
+
+// One row per file, merging its measurement with the tags the job changed.
+function historyRows(job, analysis, tags) {
+  const measured = new Map(analysis.map(row => [row.path, row]));
+  const changed = new Map(tags.map(event => [event.path, event]));
+  return [...new Set([...measured.keys(), ...changed.keys()])].sort().map(path => {
+    const scan = measured.get(path);
+    const event = changed.get(path);
+    const outstanding = event?.state === "verified" && !event.undone && !event.restores;
+    const gain = scope => {
+      const [before, after] = event?.values?.["replaygain_" + scope + "_gain"] ?? [];
+      // Duplicated tags have several old values, so a single difference would mislead.
+      const difference = before?.includes(",") ? NaN : parseFloat(after) - parseFloat(before);
+      return {before, after, difference};
+    };
+    const track = gain("track");
+    const album = gain("album");
+    const status = event ? [event.undone ? "Restored by #" + event.undone : event.state,
+      event.state !== "verified" && event.detail, event.blocked && "Rollback blocked",
+      outstanding && event.newer && "Restore newer first"] :
+      [scan.reused ? "Reused" : scan.state, scan.reason, scan.deferred, scan.excluded && "Excluded",
+       scan.album_deferred && "Album tags deferred"];
+    return {path, name: path.split("/").pop().toLowerCase(), lufs: scan?.lufs,
+      eligible: !!(job.active && outstanding && !event.blocked && !event.newer),
+      error: ["error", "uncertain"].includes(event?.state ?? scan.state),
+      status: status.filter(Boolean).join(" · "), track, album,
+      trackDifference: track.difference, albumDifference: album.difference};
+  });
+}
+
+function gainCell(change) {
+  if (change.before === undefined && change.after === undefined) return "";
+  const cell = element("span", (change.before ?? "none") + " → ");
+  cell.append(element("strong", change.after ?? "none"));
+  if (change.difference) {
+    cell.append(" ", element("span", (change.difference > 0 ? "+" : "") + change.difference.toFixed(2), "tag-difference"));
+  }
+  return cell;
+}
+
+function historyFiles(job, host, rows, hasTags, onChoice) {
+  const key = path => job.id + "/" + path;
+  const tick = (checked, disabled, label) => {
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = checked;
+    input.disabled = disabled;
+    input.setAttribute("aria-label", label);
+    return input;
   };
-  return card;
+  const all = tick(false, !rows.some(row => row.eligible), "Select all listed files");
+  const syncAll = () => {
+    const eligible = rows.filter(row => row.eligible);
+    all.checked = eligible.length > 0 && eligible.every(row => !restoreSkipped.has(key(row.path)));
+  };
+  const columns = [
+    {title: "", width: 36, headerSort: false, titleFormatter: () => all, formatter: cell => {
+      const row = cell.getData();
+      const input = tick(row.eligible && !restoreSkipped.has(key(row.path)), !row.eligible, "Select " + row.path);
+      input.onchange = () => {
+        if (input.checked) restoreSkipped.delete(key(row.path));
+        else restoreSkipped.add(key(row.path));
+        syncAll();
+        onChoice();
+      };
+      return input;
+    }},
+    {title: "File", field: "path", formatter: cell => element("span", "/" + cell.getValue()), tooltip: true, widthGrow: 3, minWidth: 180},
+    {title: "Status", field: "status", formatter: "plaintext", tooltip: true, widthGrow: 1, minWidth: 110}
+  ];
+  if (rows.some(row => row.lufs != null)) columns.push({title: "LUFS", field: "lufs", sorter: "number", width: 80});
+  if (hasTags) {
+    for (const [scope, title] of [["track", "Track gain (dB)"], ["album", "Album gain (dB)"]]) {
+      columns.push({title, field: scope + "Difference", sorter: "number", minWidth: 210, widthGrow: 1,
+        formatter: cell => gainCell(cell.getData()[scope])});
+    }
+  }
+  historyTable = new Tabulator(host, {data: rows, columns, layout: "fitColumns", renderVertical: "virtual",
+    height: rows.length > 14 ? "440px" : false, placeholder: "No matching files",
+    rowFormatter: row => row.getElement().classList.toggle("text-danger", row.getData().error)});
+  all.onchange = () => {
+    for (const row of historyTable.getData("active").filter(row => row.eligible)) {
+      if (all.checked) restoreSkipped.delete(key(row.path));
+      else restoreSkipped.add(key(row.path));
+    }
+    historyTable.getRows().forEach(row => row.reformat());
+    syncAll();
+    onChoice();
+  };
+  syncAll();
+}
+
+async function showHistoryJob() {
+  const detail = byId("history-detail");
+  historyTable?.destroy();
+  historyTable = null;
+  const job = historyJobs.find(job => job.id === historySelected);
+  if (!job) return detail.replaceChildren();
+  const s = job.snapshot;
+
+  const summary = panel("#" + job.id + " · " + s.operation);
+  const meta = element("p", "", "text-secondary");
+  meta.append(jobStatus(job.state), " · " + [job.local_start.replace("T", " "), jobDuration(job)].join(" · "));
+  const counts = element("dl", "", "history-counts");
+  counts.append(...metrics([
+    ["processed", "Processed"], ["new", "New"], ["measured", "Measured"], ["reused", "Reused"],
+    ["risk", "Tracks at risk"], ["album_risk", "Albums at risk"], ["limited", "Limited"],
+    ["excluded", "Excluded"], ["analysis_skipped", "Analysis skips"], ["analysis_deferred", "Analysis deferrals"],
+    ["verified", "Verified"], ["unchanged", "Unchanged"], ["skipped", "Skipped"],
+    ["deferred", "Deferred"], ["removed", "Catalog removals"], ["error", "Errors"]
+  ].filter(([key]) => job[key] || key === "processed").map(([key, label]) =>
+    [label, job[key] + (key === "processed" && job.total != null ? "/" + job.total : "")])));
+  summary.append(meta, counts, element("div", job.activity ?? "", job.error ? "text-danger" : "text-secondary"));
+
+  const settingsUsed = panel("Settings used");
+  const rows = element("dl", "", "history-settings");
+  for (const [name, value] of [
+    ["Profile", s.profile], ["Target", s.target + " LUFS"], ["Mode", s.mode], ["Clipping", s.clipping],
+    ["Formats", s.formats?.join(" ")], ["Engine", s.engine], ["Threads", s.workers],
+    ["Full scan", s.full && "Yes"], ["Selected tracks", s.track_count],
+    ["Folders", s.scope.map(p => p || "Entire library").join(", ")],
+    ["Automation", s.automation && s.operation !== "Restore" && "#" + s.automation],
+    ["Restores job", s.source && "#" + s.source], ["Library", job.library]
+  ]) if (value) rows.append(element("dt", name), element("dd", value));
+  settingsUsed.append(rows);
+
+  const filesPanel = panel("Files");
+  const files = element("div", "Loading outcomes…");
+  const search = element("input", "", "form-control form-control-sm file-search");
+  search.type = "search";
+  search.placeholder = "Search file name";
+  search.setAttribute("aria-label", "Search file name");
+  const head = element("div", "", "files-head");
+  head.append(filesPanel.firstChild, search);
+  filesPanel.append(head, files);
+  detail.replaceChildren(summary, settingsUsed, filesPanel);
+  try {
+    const {analysis, tags} = await api("history/" + job.id);
+    if (!files.isConnected) return;
+    const rows = historyRows(job, analysis, tags);
+    const eligible = rows.filter(row => row.eligible).map(row => row.path);
+    const checked = () => eligible.filter(path => !restoreSkipped.has(job.id + "/" + path));
+    const host = element("div", "");
+    host.id = "history-table";
+    files.replaceChildren(host);
+
+    const restore = panel("Restore");
+    const button = element("button", "Restore");
+    button.type = "button";
+    button.id = "restore-all";
+    button.onclick = () => tagAction("Restore", checked(), job.id);
+    const count = element("span", "", "text-secondary");
+    const actions = element("div", "", "d-flex flex-wrap align-items-center gap-3");
+    actions.append(button, count);
+    restore.append(actions);
+    if (!eligible.length) restore.append(element("div", tags.length ? "No changes from this job can be restored."
+      : "This job wrote no tags, so there is nothing to restore.", "text-secondary mt-2"));
+    detail.append(restore);
+    const countChoices = () => {
+      const total = checked().length;
+      count.textContent = total + (total === 1 ? " file selected" : " files selected");
+      button.dataset.unavailable = total ? "" : "true";
+      tagControls();
+    };
+    historyFiles(job, host, rows, tags.length > 0, countChoices);
+    countChoices();
+    const table = historyTable;
+    const filter = () => {
+      const text = search.value.trim().toLowerCase();
+      table.setFilter(row => row.name.includes(text));
+    };
+    table.on("tableBuilt", () => { search.oninput = filter; filter(); });
+  } catch (error) {
+    files.replaceChildren(element("p", error.message, "text-danger"));
+  }
 }
 
 async function loadHistory() {
   const id = ++historyRequest;
-  const list = byId("operations");
   historyHead = null;
   tagControls();
   try {
@@ -167,11 +298,15 @@ async function loadHistory() {
       historyHead = {last_job: jobs[0]?.id ?? null, last_event: events[0]?.id ?? null};
     }
     loadScheduleEvents(events);
-    list.replaceChildren(...jobs.map(historyCard));
-    if (!jobs.length) list.textContent = "No jobs yet.";
+    // Keep an older job selected; otherwise follow the newest one.
+    const followNewest = historySelected === historyJobs[0]?.id || !jobs.some(job => job.id === historySelected);
+    historyJobs = jobs;
+    if (followNewest) historySelected = jobs[0]?.id ?? null;
+    listHistory();
+    showHistoryJob();
     tagControls();
   } catch (error) {
-    if (id === historyRequest) list.textContent = error.message;
+    if (id === historyRequest) byId("history-status").textContent = error.message;
   }
 }
 
@@ -193,4 +328,14 @@ async function deleteHistory() {
 function initTagActions() {
   byId("refresh-history").onclick = loadHistory;
   byId("delete-history").onclick = deleteHistory;
+  byId("history-cancel").onclick = cancelOperation;
+  const showTab = events => {
+    byId("tab-jobs").setAttribute("aria-pressed", String(!events));
+    byId("tab-events").setAttribute("aria-pressed", String(events));
+    byId("history-jobs").hidden = events;
+    byId("history-events").hidden = !events;
+    if (!events) historyTable?.redraw(true);
+  };
+  byId("tab-jobs").onclick = () => showTab(false);
+  byId("tab-events").onclick = () => showTab(true);
 }

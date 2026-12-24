@@ -188,11 +188,11 @@ function runAction(key, again = false) {
   submit("jobs", {...(tracks.length ? {tracks} : {folders: selected()}), full: fresh, confirmed: fresh});
 }
 
-function showFeedback(job) {
+function showFeedback(job, view = "library") {
   const running = job.state === "running";
-  const bar = byId("library-bar");
-  const info = byId("library-job");
-  const path = byId("library-path");
+  const bar = byId(view + "-bar");
+  const info = byId(view + "-job");
+  const path = byId(view + "-path");
   bar.hidden = !job.id;
   bar.dataset.state = job.state;
   if (job.total > 0) {
@@ -205,10 +205,10 @@ function showFeedback(job) {
     else bar.value = 0;
     bar.setAttribute("aria-valuetext", "Total unavailable");
   }
-  byId("library-id").textContent = running ? "Job #" + job.id : "";
+  byId(view + "-id").textContent = running ? "Job #" + job.id : "";
   info.replaceChildren();
   path.textContent = "";
-  setProcessing(running && job.activity?.includes(" · ") && job.verified != null ?
+  if (view === "library") setProcessing(running && job.activity?.includes(" · ") && job.verified != null ?
     job.activity.slice(job.activity.indexOf(" · ") + 3) : null);
   if (!job.id) return;
   const name = job.snapshot.full && job.snapshot.operation === "Analyze" ? "Full scan" : job.snapshot.operation;
@@ -591,6 +591,10 @@ function update(job) {
   }
   latest = job;
   showFeedback(job);
+  showFeedback(job, "history");
+  if (!job.id) byId("history-job").textContent = "No operations yet.";
+  byId("history-cancel").hidden = job.state !== "running";
+  byId("history-cancel").disabled = job.state === "running" && cancelling === job.id;
   showOperation(job);
   byId("identity").textContent = job.library;
   const running = job.state === "running";

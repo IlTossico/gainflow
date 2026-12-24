@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from . import automations, catalog, database, jobs, mutations, profiles
+from . import automations, catalog, database, jobs, mutations, profiles, tag_fields
 from .preview import compare, preview
 from . import tag_api
 
@@ -181,7 +181,12 @@ def history():
 def history_details(job: int):
     if jobs.status(job) is None:
         raise HTTPException(404, "Unknown job")
-    return {"analysis": jobs.outcomes(job), "tags": mutations.history(job)}
+    tags = mutations.history(job)
+    for row in tags:
+        if intent := row["intent"]:
+            row["values"] = {key: [tag_fields.readable(intent["before"][key]),
+                                   tag_fields.readable(intent["after"][key])] for key in intent["fields"]}
+    return {"analysis": jobs.outcomes(job), "tags": tags}
 
 
 @app.delete("/api/history")

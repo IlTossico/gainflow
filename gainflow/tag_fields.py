@@ -146,6 +146,20 @@ def id3(f, ext):
     return offset + 10, entries, render, encode
 
 
+def readable(entries):
+    """Plain text of a saved field: FLAC [key, value] pairs or base64 ID3 TXXX frames."""
+    values = []
+    for _, value in entries:
+        if isinstance(value, str):
+            frame = b64decode(value)
+            tag = ID3(BytesIO(b"ID3\4\0\0" + BitPaddedInt.to_str(len(frame)) + frame),
+                      translate=False, load_v1=False)
+            values.extend(str(text) for item in tag.getall("TXXX") for text in item.text)
+        else:
+            values.append(value[1])
+    return ", ".join(values) or None
+
+
 def prepare(f, path, changes=None, restore=None):
     """Preserve raw ordering, casing, multiplicity and missing fields."""
     ext = PurePosixPath(path).suffix.lower()

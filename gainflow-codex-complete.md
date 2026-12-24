@@ -2,6 +2,30 @@
 
 Implement Gainflow v0.1.0 in the current local repository (initialize the project structure if empty). Gainflow is a personal, self-hosted web GUI for rsgain, designed for Unraid and local network use. Deliver a working application, not a mockup. Do not commit, push, deploy, publish an image or create a remote repository without explicit authorization. Communicate with the owner in Italian; application UI and project documentation are English only.
 
+## Current state — read first (2026-12-24)
+
+v0.1.0 tickets T01–T09 are complete (§15). Current work is the UI redesign, one page per session; decisions and checks per page are in the `### UI phase` entries before §16. For UI work read this block, the `AGENTS.md` rules, the entries for the pages involved and §16.
+
+**Pages:** Dashboard and Library are final: ask the owner before changing them. Profiles and Automations are done and committed. History is implemented, uncommitted, awaiting owner review. **Settings is next.**
+
+**Owner's UI rules**
+- Grill first (`mattpocock-skills:grilling`), implement after confirmation.
+- Match Library: action buttons with outline and icon; extra notes in "?" popovers.
+- No top job banner on redesigned pages.
+- Two columns: list left, editor/detail right, tops aligned.
+- The owner does the visual checks. Run functional tests when asked, on synthetic data.
+
+**Run** (PowerShell: Git Bash drops `TZ`):
+
+```
+$base="$env:LOCALAPPDATA\Temp\gainflow-t01-23dec-8a3c"; $env:MUSIC_DIR="$base\music"; $env:CONFIG_DIR="$base\config"; $env:TZ="Europe/Rome"; $env:GAINFLOW_PORT="127.0.0.1:8472"; docker compose up -d --build
+docker update --restart unless-stopped gainflow-gainflow-1
+```
+
+The app is at http://127.0.0.1:8472. That data folder is synthetic and sits in Windows temp, so cleanup may remove it.
+
+**Not verified:** recurring execution of an automation from the new UI; in History, restore, Cancel, tabs, job selection, search and the value display (no browser test).
+
 ## Execution contract — start here
 
 This is the single authoritative specification and ticket tracker for v0.1.0. Keep it in the repository as `gainflow-codex-complete.md`, with one working copy. Follow §9 for permissions throughout. No routine approval is required between approved tickets; stop only for a material ambiguity, required permission, unapproved dependency or safety blocker.
@@ -689,6 +713,12 @@ Focused Edge checks on rebuilt Compose confirmed all twelve default columns at 1
 - Behavior: Delete and unsaved-changes warning in the editor; "Use checked folders" removed. Events stay in History. API unchanged.
 - Files: `index.html`, `automations.js`, `app.css`, `library.js` (tree code moved into shared `createFolderTree`; Library behavior intended unchanged).
 - Checks: `node --check`, `git diff --check`, Compose rebuild, HTTP 200. Owner-requested headless Edge test on synthetic data (temporary CDP script, removed): save, reopen with restored folder checks, enable toggle, discard warning, write confirmation, delete, Library folder checks; no page errors. Recurring execution not exercised. Start Compose from PowerShell: Git Bash drops `TZ`.
+
+### UI phase 5 — History (implemented, owner review pending)
+
+- Owner decisions: job list left with the newest selected, detail right in "Summary", "Settings used" and "Files" blocks (zero counts hidden); full-width progress panel above the tabs, independent from the selected job, always visible with the last operation and Cancel; a single "Restore" button with the selected count beside it, file search, before → after tag values (decoded server-side in `GET /api/history/{job}`) with the gain difference highlighted, file-name search beside the "Files" title; files shown in a virtualized Tabulator table styled like Library (LUFS, track/album gain before → after and difference, header checkbox for listed files; peaks not shown); test applies on the synthetic `Tag-check` files created jobs #5 (-18 LUFS) and #6 (-14 LUFS) (eligible files checked by default, locked checks for jobs without writes) in its own "Restore" block below "Files", disabled with a reason when nothing is eligible; "Jobs" / "Automation events" tabs; Refresh and Delete all beside the title, restore rules in "?"; job banner removed.
+- Files: `index.html`, `tags.js`, `app.css`, `main.py`, `tag_fields.py`, `library.js` (`showFeedback` now also renders the History panel; Library behavior intended unchanged).
+- Checks: `node --check`, `git diff --check`, Compose rebuild, HTTP 200. No browser or functional test; restore not exercised. Visual review is the owner's.
 
 ## 16. Handoff and completion
 

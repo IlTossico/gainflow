@@ -235,15 +235,39 @@
       </div>
     </section>
     <section id="history" hidden>
-      <h1>History</h1>
-      <div class="d-flex flex-wrap gap-2 mb-2">
-        <button id="refresh-history" class="btn btn-sm">Refresh history</button>
-        <button id="delete-history" class="btn btn-sm btn-outline-danger" disabled>Delete all history</button>
+      <div class="page-heading">
+        <h1>History</h1>
+        <details class="hint"><summary aria-label="How restore works"></summary><div>
+          <h3>Restore order</h3><p>Restore the newest outstanding change first. Album changes require all affected members.</p>
+          <h3>Cancelled or interrupted jobs</h3><p>Completed writes stay in place.</p>
+          <h3>Backups</h3><p>Rollback is not a backup. Back up your music separately.</p>
+        </div></details>
+        <div class="heading-actions">
+          <button type="button" id="refresh-history">Refresh</button>
+          <button type="button" id="delete-history" disabled>Delete all history</button>
+        </div>
       </div>
       <p role="status" id="history-status"></p>
-      <details class="mb-3"><summary>Automation events</summary><div id="schedule-events"></div></details>
-      <p>Restore the newest outstanding change first. Album changes require all affected members. Cancellation and interruption leave completed writes in place. Back up your music separately.</p>
-      <div id="operations" class="d-grid gap-3"></div>
+      <div class="panel history-progress">
+        <div id="history-job" role="status"></div>
+        <progress id="history-bar" aria-label="Operation progress" hidden></progress>
+        <div class="progress-caption"><span id="history-path"></span><span id="history-id"></span></div>
+        <button type="button" id="history-cancel" hidden>Cancel</button>
+      </div>
+      <div class="history-tabs">
+        <button type="button" id="tab-jobs" aria-pressed="true">Jobs</button>
+        <button type="button" id="tab-events" aria-pressed="false">Automation events</button>
+      </div>
+      <div id="history-jobs" class="profiles-layout">
+        <div class="panel profile-list-panel">
+          <div class="pane-title"><h2>Jobs</h2></div>
+          <ul id="history-list"></ul>
+        </div>
+        <div class="history-column">
+          <div id="history-detail" class="history-column"></div>
+        </div>
+      </div>
+      <div id="history-events" class="panel" hidden><div id="schedule-events"></div></div>
     </section>
     <section id="profiles" hidden>
       <h1>Profiles</h1>
