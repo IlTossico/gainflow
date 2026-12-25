@@ -14,7 +14,7 @@ function show(text, kind = "error") {
 fetch("/api/login").then(response => response.json()).then(({configured}) => {
   if (configured) return;
   username.disabled = password.disabled = button.disabled = true;
-  show("No password is set. Add LOGIN_PASSWORD to the compose file and recreate the container.", "warning");
+  show("No password is set. Set your own LOGIN_PASSWORD in the compose file and recreate the container.", "warning");
 }).catch(() => show("Gainflow is not responding. Reload to retry."));
 
 form.onsubmit = async event => {

@@ -174,10 +174,16 @@ function historyFiles(job, host, rows, hasTags, onChoice) {
   const all = tick(false, !rows.some(row => row.eligible), "Select all listed files");
   const syncAll = () => {
     const eligible = rows.filter(row => row.eligible);
-    all.checked = eligible.length > 0 && eligible.every(row => !restoreSkipped.has(key(row.path)));
+    const count = eligible.filter(row => !restoreSkipped.has(key(row.path))).length;
+    all.checked = count > 0 && count === eligible.length;
+    all.indeterminate = count > 0 && count < eligible.length;
   };
+  // Status and gains are only as wide as their longest text; File takes the rest.
+  const fit = (texts, min) => Math.min(432, texts.reduce((width, text) => Math.max(width, Math.ceil(text.length * 7.2) + 32), min));
+  const gainText = ({before, after, difference}) => before === undefined && after === undefined ? "" :
+    (before ?? "none") + " → " + (after ?? "none") + (difference ? " " + difference.toFixed(2) : "");
   const columns = [
-    {title: "", width: 36, headerSort: false, titleFormatter: () => all, formatter: cell => {
+    {title: "", width: 30, minWidth: 30, resizable: false, headerSort: false, titleFormatter: () => all, formatter: cell => {
       const row = cell.getData();
       const input = tick(row.eligible && !restoreSkipped.has(key(row.path)), !row.eligible, "Select " + row.path);
       input.onchange = () => {
@@ -198,13 +204,15 @@ function historyFiles(job, host, rows, hasTags, onChoice) {
       full.append(element("span", "/" + path.slice(0, cut + 1), "text-secondary"), path.slice(cut + 1));
       clip.append(full);
       return clip;
-    }, tooltip: textTooltip, widthGrow: 3, minWidth: 180},
-    {title: "Status", field: "status", formatter: "plaintext", tooltip: textTooltip, widthGrow: 2, minWidth: 180}
+    }, tooltip: textTooltip, minWidth: 260},
+    {title: "Status", field: "status", formatter: "plaintext", tooltip: textTooltip,
+      width: fit(rows.map(row => row.status), 112)}
   ];
-  if (rows.some(row => row.lufs != null)) columns.push({title: "LUFS", field: "lufs", sorter: "number", width: 80});
+  if (rows.some(row => row.lufs != null)) columns.push({title: "LUFS", field: "lufs", sorter: "number", width: 92});
   if (hasTags) {
     for (const [scope, title] of [["track", "Track gain (dB)"], ["album", "Album gain (dB)"]]) {
-      columns.push({title, field: scope + "Difference", sorter: "number", minWidth: 210, widthGrow: 1,
+      columns.push({title, field: scope + "Difference", sorter: "number",
+        width: fit(rows.map(row => gainText(row[scope])), 142),
         formatter: cell => gainCell(cell.getData()[scope])});
     }
   }
@@ -269,7 +277,9 @@ async function showHistoryJob() {
   const head = element("div", "", "files-head");
   head.append(filesPanel.firstChild, search);
   filesPanel.append(head, files);
-  detail.replaceChildren(summary, settingsUsed, filesPanel);
+  const overview = element("div", "", "history-overview");
+  overview.append(summary, settingsUsed);
+  detail.replaceChildren(overview, filesPanel);
   try {
     const {analysis, tags} = await api("history/" + job.id);
     if (!files.isConnected) return;
@@ -278,20 +288,19 @@ async function showHistoryJob() {
     const checked = () => eligible.filter(path => !restoreSkipped.has(job.id + "/" + path));
     const host = element("div", "");
     host.id = "history-table";
-    files.replaceChildren(host);
+    const count = element("div", "", "history-selection");
+    count.setAttribute("role", "status");
+    files.replaceChildren(...(eligible.length ? [count] : []), host);
 
-    const restore = panel("Restore");
     const button = element("button", "Restore");
     button.type = "button";
     button.id = "restore-all";
     button.onclick = () => tagAction("Restore", checked(), job.id);
-    const count = element("span", "", "text-secondary");
-    const actions = element("div", "", "d-flex flex-wrap align-items-center gap-3");
-    actions.append(button, count);
-    restore.append(actions);
-    if (!eligible.length) restore.append(element("div", tags.length ? "No changes from this job can be restored."
-      : "This job wrote no tags, so there is nothing to restore.", "text-secondary mt-2"));
-    detail.append(restore);
+    const restore = element("div", "", "history-restore");
+    restore.append(button);
+    if (!eligible.length) restore.append(element("span", tags.length ? "No changes from this job can be restored."
+      : "This job wrote no tags, so there is nothing to restore.", "text-secondary"));
+    summary.append(restore);
     const countChoices = () => {
       const total = checked().length;
       count.textContent = total + (total === 1 ? " file selected" : " files selected");

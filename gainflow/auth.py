@@ -17,14 +17,15 @@ RENEW_AFTER = 24 * 3600
 
 user = os.getenv("LOGIN_USER") or "admin"
 password = os.getenv("LOGIN_PASSWORD", "")
-configured = bool(password.strip())
+# The placeholder in the README is public, so it counts as no password.
+configured = password.strip() not in ("", "change-me")
 key = None
 
 
 def startup():
     global key
     if not configured:
-        logging.warning("LOGIN_PASSWORD is not set: the web interface is locked. "
+        logging.warning("LOGIN_PASSWORD is not set or is still 'change-me': the web interface is locked. "
                         "Set it in the compose file and recreate the container.")
         return
     with database.engine.connect() as conn:

@@ -24,7 +24,7 @@ docker update --restart unless-stopped gainflow-gainflow-1
 
 The app is at http://127.0.0.1:8472. That data folder is synthetic and sits in Windows temp, so cleanup may remove it.
 
-**Not verified:** recurring execution of an automation from the new UI; in History, restore, Cancel, tabs, job selection, search and the value display (no browser test).
+**Not verified:** recurring execution of an automation from the new UI; in History, Cancel, tabs, job selection, search and the value display (no browser test). History restore was confirmed working by the owner (2026-12-25).
 
 ## Execution contract — start here
 
@@ -836,6 +836,10 @@ Owner review follow-up (2026-12-24):
 - Checks: `node --check`; image built; curl on disposable containers with an empty music folder: locked state and log warning, 401 on APIs and event stream without a session, wrong and correct login, tampered cookie, sessions aged 2, 29 and 31 days, sign-out response, restart, changed password. Not tested: browser UI. The running container was not rebuilt.
 
 - Owner request: the History File column shows the full path (`/folder/file`), cut on the left when too long (replaces "file name · folder"). `node --check`; no browser test.
+
+- Owner request: the README and `.env.example` use the placeholder `change-me`, which the app treats as no password.
+
+- Owner request: History is up to 1900 px wide; Status and gain columns fit their longest text (capped at 432 px) and File takes the rest. Settings used sits beside the job summary, which now holds the Restore button; the selected-file count is above the table and the checkbox column matches Library. `node --check`; no browser test.
 
 ## 16. Handoff and completion
 
