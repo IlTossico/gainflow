@@ -841,6 +841,18 @@ Owner review follow-up (2026-12-24):
 
 - Owner request: History is up to 1900 px wide; Status and gain columns fit their longest text (capped at 432 px) and File takes the rest. Settings used sits beside the job summary, which now holds the Restore button; the selected-file count is above the table and the checkbox column matches Library. `node --check`; no browser test.
 
+### Library: Apply gain on unscanned folders (2026-12-26, not committed)
+
+- Defect: with one album scanned and `/` selected, Analyze became Apply gain, because only catalogued tracks were checked. Now a folder selection is ready only if every folder was covered by a finished scan (`/api/scanned`); checked tracks are unchanged. Owner approved the Library change.
+- Clear analysis and Replace library mark earlier scans as no longer valid. After Delete all history the button returns to Analyze until the next scan (saved results are reused).
+- README: manual per-track gain with memory listed as a possible future feature (owner request).
+
+### Continuous scanning and time left (2026-12-26, not committed)
+
+- `measured_groups` keeps up to `workers` albums running and starts the next one as soon as one ends, before saving; it used to wait for a whole block. SQLite and tags are still written by one thread only.
+- `eta` follows the bytes still to measure (reused files count as zero) and appears after 10 seconds, once one album has been measured. Library and History show it beside the percentage. No estimate while listing folders or writing tags. It is approximate and changes only when an album ends.
+- Checks: temporary script (owner-approved, removed), 16 synthetic WAV albums of uneven length, network-less containers. 4 threads: 2.1 s before, 1.0 s after; LUFS, gain and peaks identical before and after and with 1 thread. Cancel, resume, full reuse and one corrupt file behaved as expected. Time wording checked in Node. Not tested: browser UI, real library speed, FLAC or MP3 in this run.
+
 ## 16. Handoff and completion
 
 **Checkpoint procedure** (automatic, no user request):

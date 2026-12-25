@@ -170,6 +170,7 @@ function selected() {
 let contextVersion = 0;
 let catalogScopeCount = 0;
 let applyPaths = [];
+let scannedFolders = [];
 // Tracks shown as checked because Apply gain covers the whole folder selection.
 let autoChecked = new Set();
 let checksCleared = false;
@@ -191,10 +192,13 @@ function initiator(job) {
 
 // Paths ready to write without measuring again: every catalogued track in scope
 // has a valid result for these profile settings and at least one tag differs.
+// Folders must have been scanned whole: the catalog does not know unscanned files.
 function readyPaths() {
   const p = selectedProfile();
   const folders = selected();
   if (!p || checksCleared || libraryDirty || latest.state === "running" || !(checkedTracks.size || folders.length)) return [];
+  if (!checkedTracks.size && !folders.every(folder =>
+    scannedFolders.some(scan => !scan || folder === scan || folder.startsWith(scan + "/")))) return [];
   const mode = ["track", "album"].filter(key => p[key]).join(" + ");
   const paths = [];
   let changes = false;
@@ -276,6 +280,13 @@ async function runAction(key, again = false) {
   submit("jobs", {...(tracks.length ? {tracks} : {folders: selected()}), full: fresh, confirmed: fresh});
 }
 
+function timeLeft(seconds) {
+  if (seconds < 60) return "less than a minute left";
+  const minutes = Math.round(seconds / 60);
+  return "about " + (minutes < 60 ? minutes + " min" :
+    Math.floor(minutes / 60) + " h" + (minutes % 60 ? " " + minutes % 60 + " min" : "")) + " left";
+}
+
 function showFeedback(job, view = "library") {
   const running = job.state === "running";
   const bar = byId(view + "-bar");
@@ -308,7 +319,8 @@ function showFeedback(job, view = "library") {
     icon.textContent = name + phase;
     info.append(icon, element("span", parts[1], "font-monospace"));
     if (job.total) {
-      info.append(element("span", Math.floor(100 * job.processed / job.total) + "%", "progress-percent"));
+      info.append(element("span", Math.floor(100 * job.processed / job.total) + "%" +
+        (job.eta == null ? "" : " · " + timeLeft(job.eta)), "progress-percent"));
     }
     path.textContent = job.activity;
     path.title = job.activity;
@@ -647,15 +659,16 @@ async function refresh(preview = false) {
   const folders = selected();
   const paths = [...checkedTracks];
   try {
-    const data = preview ? await api("preview", {
+    const [data, scanned] = await Promise.all([preview ? api("preview", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({profile_id: profile.id, folders, paths})
-    }) : await api("results");
+    }) : api("results"), api("scanned")]);
     if (id !== requestId) return;
     if (preview && (version !== contextVersion || profile !== selectedProfile() || JSON.stringify(folders) !== JSON.stringify(selected())
         || JSON.stringify(paths) !== JSON.stringify([...checkedTracks]))) return;
     previewProfile = preview ? data.profile : null;
     libraryDirty = false;
+    scannedFolders = scanned;
     rows = preview ? data.rows : data;
     countCatalogScope();
     const available = new Set(rows.map(r => r.path));

@@ -268,6 +268,11 @@ def saved_proposals(row):
     return proposals
 
 
+@app.get("/api/scanned")
+def scanned():
+    return jobs.scanned_folders()
+
+
 @app.get("/api/results")
 def results():
     rows = jobs.results()

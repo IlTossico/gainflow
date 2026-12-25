@@ -125,6 +125,7 @@ Some files or layouts may be skipped for safety. Check the job results.
 ## Possible future features
 
 - Audio processing and normalization with FFmpeg
+- Manual gain for single tracks, remembered so that later scans and automations keep it
 
 ## Disclaimer
 

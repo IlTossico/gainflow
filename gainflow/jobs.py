@@ -1,8 +1,8 @@
 """One server-side worker shared by analysis and all confirmed tag operations."""
 import json
 import logging
-from concurrent.futures import ThreadPoolExecutor
-from itertools import batched
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from itertools import islice
 from threading import Event, Lock, Thread
 from time import time
 from uuid import uuid4
@@ -88,6 +88,21 @@ def results(snapshot=None):
     return data
 
 
+def scanned_folders():
+    """Folders fully listed by a finished scan since the analysis was last cleared."""
+    with engine.connect() as conn:
+        return list(conn.scalars(text("""
+            SELECT DISTINCT folder.value
+            FROM jobs j JOIN active_library a ON a.library=j.library,
+                 json_each(j.snapshot, '$.scope') folder
+            WHERE json_extract(j.progress, '$.state') IN ('completed', 'partial')
+              AND json_extract(j.progress, '$.cleared') IS NULL
+              AND json_extract(j.snapshot, '$.operation') IN ('Analyze', 'Analyze and Apply')
+              AND json_extract(j.snapshot, '$.track_count') IS NULL
+            ORDER BY folder.value
+        """)))
+
+
 def prune_cache(conn):
     # Cleared job rows carry only the provenance needed by current measurements.
     # Keep the high-water ID so stale restore links can never identify a new job.
@@ -136,6 +151,8 @@ def maintain(library, replace):
             library = str(uuid4())
             conn.execute(text("INSERT INTO libraries (id) VALUES (:id)"), {"id": library})
         conn.execute(text("DELETE FROM catalog"))
+        # Earlier scans no longer describe what the catalog contains.
+        conn.execute(text("UPDATE jobs SET progress=json_set(progress, '$.cleared', 1) WHERE progress!='{}'"))
         prune_cache(conn)
         conn.execute(text("UPDATE active_library SET library=:id, generation=generation+1"),
                      {"id": library})
@@ -401,10 +418,18 @@ def measured_groups(groups, cache, snapshot, activity):
             yield entry[0], measure(entry)
         return
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for chunk in batched(groups, workers):
-            activity(f"Analyzing {len(chunk)} groups · " + chunk[0][0][0]["path"])
-            for (group, _), batches in zip(chunk, pool.map(measure, chunk)):
-                yield group, batches
+        waiting = iter(groups)
+        active = {pool.submit(measure, entry): entry[0] for entry in islice(waiting, workers)}
+        while active:
+            path = next(iter(active.values()))[0]["path"]
+            activity(f"Analyzing {len(active)} album{'s' if len(active) > 1 else ''} · " + path)
+            finished = [(future, active.pop(future))
+                        for future in wait(active, return_when=FIRST_COMPLETED).done]
+            # Refill before saving, so that no thread waits for the database.
+            for entry in islice(waiting, len(finished)):
+                active[pool.submit(measure, entry)] = entry[0]
+            for future, group in finished:
+                yield group, future.result()
 
 
 def run(job, snapshot, progress, plan=None, tracks=None):
@@ -445,6 +470,11 @@ def run(job, snapshot, progress, plan=None, tracks=None):
         groups = list(catalog.for_profile(groups, snapshot))
         progress["new"] = 0
         progress["total"] = sum(len(group) for group, _ in groups)
+        # The remaining time follows the bytes to measure: reused files take no time.
+        weights = {id(group): 0 if group[0]["state"] != "ready" or all(
+            catalog.unchanged(r, cache.get(r["path"])) for r in group)
+            else sum(r.get("size") or 0 for r in group) for group, _ in groups}
+        heavy, measured = sum(weights.values()), 0
         began = time()
         last_update = 0
         save(job, progress)
@@ -452,6 +482,7 @@ def run(job, snapshot, progress, plan=None, tracks=None):
             if stop.is_set():
                 raise Cancelled
             saved = 0
+            measured += weights[id(group)]
             for batch in batches:
                 for row in batch:
                     if row["selected"] and row["path"] not in previous:
@@ -473,8 +504,8 @@ def run(job, snapshot, progress, plan=None, tracks=None):
                     progress["deferred"] += int(row["assessment"]["album_deferred"])
                 saved += len(batch)
                 progress["processed"] += len(batch)
-                done = progress["processed"]
-                progress["eta"] = round((time() - began) * (progress["total"] - done) / done)
+                elapsed = time() - began
+                progress["eta"] = round(elapsed * (heavy - measured) / measured) if measured and elapsed >= 10 else None
                 save(job, progress, batch)
             progress["total"] -= len(group) - saved
         if stop.is_set():
