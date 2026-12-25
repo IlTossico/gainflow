@@ -1,0 +1,53 @@
+name: Publish image
+
+# Push to main publishes :latest, a v* tag publishes its version number.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - gainflow/**
+      - Dockerfile
+      - sources.Dockerfile
+      - requirements.txt
+      - rsgain-read.patch
+      - .github/workflows/image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: image-${{ github.ref }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Choose the image tag
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag=${GITHUB_REF_NAME#v}
+          elif [ "$GITHUB_REF_NAME" = main ]; then tag=latest
+          else tag=test
+          fi
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:$tag" >> "$GITHUB_ENV"
+
+      - name: Log in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build the application and source images
+        run: |
+          label="org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          docker build --label "$label" -t "$IMAGE" .
+          # The classic builder can read the local image built above.
+          DOCKER_BUILDKIT=1 docker build --builder default --label "$label" \
+            --build-arg APP="$IMAGE" -f sources.Dockerfile -t "$IMAGE-sources" .
+
+      # Sources first: an image is never published without them.
+      - name: Publish
+        run: |
+          docker push "$IMAGE-sources"
+          docker push "$IMAGE"

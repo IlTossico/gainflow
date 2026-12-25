@@ -22,27 +22,27 @@ Self-hosted web interface for [rsgain](https://github.com/complexlogic/rsgain). 
 
 ## How to install
 
-Requires Docker Compose on Linux x86_64. You only need this file; the first build downloads the source and takes a few minutes.
+Requires Docker Compose on Linux x86_64. You only need this file; it downloads a ready-made image.
 
 ```yaml
 services:
   # Creates the settings folder with the right owner, then exits.
   init:
-    build: https://github.com/IlTossico/gainflow.git
-    image: gainflow:local
+    image: ghcr.io/iltossico/gainflow:latest
     user: "0:0"
     entrypoint: ["chown", "99:100", "/config"]
     volumes:
       - /mnt/user/appdata/gainflow:/config
 
   gainflow:
-    image: gainflow:local
-    pull_policy: never
+    image: ghcr.io/iltossico/gainflow:latest
     depends_on:
       init:
         condition: service_completed_successfully
     user: "99:100"
     restart: unless-stopped
+    labels:
+      net.unraid.docker.icon: https://raw.githubusercontent.com/IlTossico/gainflow/main/docs/images/icon.png
     environment:
       TZ: Europe/Rome
       MUSIC_SOURCE: /mnt/user/music
@@ -70,12 +70,16 @@ Adjust these values if needed:
 ### Unraid
 
 1. From **Apps**, install **Compose Manager Plus**.
-2. In **Docker → Compose**, add a new stack named `gainflow`.
-3. Edit the stack, paste the file above, adjust the values and save.
-4. Click **Compose Up** and wait for the build to finish.
-5. Open `http://<server-ip>:8472`.
+2. Open **Docker → Compose** and click **Add New Stack** at the bottom.
+3. Name the stack `gainflow`. Under **Compose Source**, keep **Project folder** (the default), not **Git repository**. Leave the other settings unchanged and create the stack.
+4. In the editor, open the **Compose** tab. If the editor is not open, click the stack icon and choose **Edit Files**.
+5. Replace its content with the file above, adjust the values and save (**Ctrl+S**). The `.env` and **Labels** tabs need no changes.
+6. Close the editor, click the stack icon and choose **Compose Up**. Wait for the download to finish.
+7. Open `http://<server-ip>:8472`.
 
-Turn on **Autostart** for the stack to start it with the server. To update, back up the appdata folder, stop the stack, delete the `gainflow:local` image and click **Compose Up** again.
+To start Gainflow with the server, turn on the stack's **Autostart** switch.
+
+To update, back up the appdata folder, then choose **Update Stack** from the stack menu.
 
 ## How to use
 

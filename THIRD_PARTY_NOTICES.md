@@ -1,6 +1,6 @@
 # Third-party components
 
-Local Linux amd64 build inventory, 2026-12-24. No image is distributed.
+Local Linux amd64 build inventory, 2026-12-24. Published images are built from the same pins by GitHub Actions.
 
 * Python 3.13.16 slim Trixie (PSF and bundled notices), base index digest in Dockerfile. The base also includes pip 26.2.1 (MIT). SQLite 3.46.1 (Debian 3.46.1-7+deb13u2, public domain core) uses rollback journaling.
 * [rsgain 3.8](https://github.com/complexlogic/rsgain/releases/tag/v3.8) (BSD-2-Clause) includes CRC++ (BSD-3-Clause). See /usr/local/share/doc/rsgain/LICENSE and LICENSE-CRCpp in the image. Dockerfile pins the source checksum, applies rsgain-read.patch for stream and decoder checks and guards an optional TagLib header.
@@ -66,3 +66,5 @@ Exact Linux versions and allowed PyPI artifact hashes are in requirements.txt. T
 * GPL-2.0-or-later — Mutagen
 
 Gainflow uses GPL-3.0-only. Mutagen and the linked FFmpeg build permit GPLv3, and Apache-2.0 is compatible with GPLv3. Keep the fonts under the OFL and retain the separate vendor notices. See the [GNU license list](https://www.gnu.org/licenses/license-list.html) and sections 1, 5 and 6 of LICENSE. Before conveying binaries or images, review the complete transitive inventory for that build, retain required notices and supply applicable corresponding source, including upstream sources, patches, editable sources of minified assets and build instructions. This inventory is not a corresponding-source bundle.
+
+Published images have a companion `ghcr.io/iltossico/gainflow:<tag>-sources` image ([sources.Dockerfile](sources.Dockerfile)) with the Debian source packages of everything installed, the rsgain source, its patch and the build files. Gainflow and Mutagen are shipped as source inside the application image.

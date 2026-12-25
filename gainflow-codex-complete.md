@@ -778,6 +778,15 @@ Owner review follow-up (2026-12-24):
 
 - Owner request: added "Production" under the Gainflow version, a separator, and accent-colored links to the Gainflow and rsgain GitHub repositories (new tab). Affects all pages. Container rebuilt and served markup checked; no browser check.
 
+- 2026-12-25: added `docs/images/icon.png` (256px, from the logo), the `net.unraid.docker.icon` label and the "Project folder" instruction to the README. Icon display on Unraid unverified.
+
+### Prebuilt image (2026-12-25, not yet published)
+
+- Owner decision, replacing the build-from-source install (too slow on Unraid): GitHub Actions (`.github/workflows/image.yml`) publishes to `ghcr.io/iltossico/gainflow`; main gives `latest`, `v*` tags give the version, manual runs on other branches give `test`. Each push that touches the application publishes automatically.
+- `sources.Dockerfile` publishes `<tag>-sources` first. Check: all 155 Debian source packages resolve (`--print-uris`, 502 files, about 620 MB). Full download, workflow run and image pull not yet tested.
+- README now uses the image. `compose.yaml` still builds locally.
+- Pending owner: commit, push, make repository and package public.
+
 ## 16. Handoff and completion
 
 **Checkpoint procedure** (automatic, no user request):
