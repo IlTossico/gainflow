@@ -92,6 +92,8 @@ nav a::before, #collapse::before, #theme-toggle::before, .job-state::before {
 [data-bs-theme="light"] #theme-toggle { --icon: url(moon.svg); }
 footer { border-top: var(--line); padding-block: 8px; }
 .versions { font: 15px/1.8 var(--tblr-font-monospace); color: var(--secondary); padding: 6px 17px; }
+.versions a { color: var(--accent); }
+.versions hr { margin: 8px -17px; border-top: var(--line); opacity: 1; }
 footer #collapse { border-top: var(--line); margin-top: 8px; }
 .compact #collapse::before { transform: rotate(180deg); }
 .compact :is(.brand span, .versions) { display: none; }

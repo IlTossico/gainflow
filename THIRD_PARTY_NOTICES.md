@@ -1,6 +1,6 @@
 # Third-party components
 
-Local Linux amd64 build inventory, 2026-12-23. No image is distributed.
+Local Linux amd64 build inventory, 2026-12-24. No image is distributed.
 
 * Python 3.13.16 slim Trixie (PSF and bundled notices), base index digest in Dockerfile. The base also includes pip 26.2.1 (MIT). SQLite 3.46.1 (Debian 3.46.1-7+deb13u2, public domain core) uses rollback journaling.
 * [rsgain 3.8](https://github.com/complexlogic/rsgain/releases/tag/v3.8) (BSD-2-Clause) includes CRC++ (BSD-3-Clause). See /usr/local/share/doc/rsgain/LICENSE and LICENSE-CRCpp in the image. Dockerfile pins the source checksum, applies rsgain-read.patch for stream and decoder checks and guards an optional TagLib header.
@@ -43,6 +43,12 @@ workflow.svg 430 a9c26005652df98864b4aeafca08833aa88047439e68479d27f3c5d2ff69032
 settings.svg 586 0ae27fd0f81999229e3127ac96c5b32edfea448e291d509e76212b917551d66b
 square-check.svg 295 7e7683faad24baa43520945a95f6d44028fb862791911b13505c422ccba6e339
 square.svg 261 bd979354f0ab184b95cecf03eedefe40c2dc65830ac6d7e60017b2b25a354acb
+copy.svg 414 7c8e933c436663dc0846264c8a013a82d1c78ab23c5314d0ec430828b73b3bd0
+moon.svg 333 d2fe2cbc7f24290bdcee7b26c6c0e777b801fbbb3f3a0753c513a547587f6b4c
+plus.svg 331 43897185cd94f06cd326460d41569ddfe48891c7e929c63f8a904d466e036907
+save.svg 492 88028b73527c455bc4e9764cfaf35bbe00b027a6378f611b47d01f594cf9b0ca
+sun.svg 559 1b875daddaf12f50fa79e90308c11bd47e8fb783d7049dc5f6ca13b8559ac8d9
+trash-2.svg 460 3e793acaffb7790caac14911d5a826e84ce122e4f2f7a6821db95f2eef64d509
 tabulator.min.css 28383 ff598d8e961398e09a8e52ab21740e5ed952c84feebbdacec8f8a362dd3f73db
 tabulator.min.js 455489 4e218e8d309e9b704089e7808f5484f5257ea645ba4e4808c0ae13969500d55c
 wunderbaum.css 21756 1ae1d7d7e5a78650b49b3b4d5e0af9c3119ce06ad23a05b0ddc8931e99776ddb

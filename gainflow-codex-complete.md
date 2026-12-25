@@ -756,6 +756,28 @@ Owner review follow-up (2026-12-24):
 - Owner request: thicker rounded Dashboard bars (coverage 16px, formats 10px); rounded chart columns (8px).
 - Checks: `node --check`, `git diff --check`, Compose rebuild, HTTP 200. No browser or functional test.
 
+### Release v0.1.0 preparation — Issue #4 (2026-12-24)
+
+- [x] README reviewed against the current UI: installation, configuration, usage, formats, limitations, rollback and backups. Fixed outdated labels, fonts, theme location, tag preview, library replacement and the music path prompt.
+- [x] Docker: `docker compose config` and `docker compose build` passed; running instance returned HTTP 200 and `GET /api/settings`. The container was not recreated. No image is distributed.
+- [x] Licenses: installed Python pins (21 plus pip), Python, rsgain and linked Debian versions match THIRD_PARTY_NOTICES; `pip check` passed; added the six new Lucide icons. The logo is project artwork.
+- [x] Version 0.1.0 in the sidebar; CHANGELOG updated with the redesign.
+- [x] Owner request: README rewritten as a short overview with two screenshots (`docs/images`, synthetic data, browser bar cropped) and a ready `.env.example` for `compose.yaml` (validated with `docker compose config`). This replaces the longer content required by §8; the unreleased note was dropped from the README.
+- [ ] Release after owner approval: replace "unreleased" in CHANGELOG with the release date, commit, push, tag `v0.1.0`, create a source-only GitHub release.
+- Distributing binaries or images requires the corresponding-source review in THIRD_PARTY_NOTICES first.
+- Open at this checkpoint: issues #2 (functional and safety validation) and #3 (Unraid deployment and real-world validation). Items under "Not verified" above remain unverified.
+
+### README install section (2026-12-25, owner review pending)
+
+- Centered logo above the title; "Installation" renamed "How to install"; a single self-contained compose snippet (UI only, no commands) replaces the clone/`.env` steps. An `init` service chowns the appdata folder to 99:100 (non-recursive).
+- Checked: snippet with local source and temporary folders, init exited 0, HTTP 200. Docker Desktop on Windows does not prove Linux ownership behavior; Unraid unverified.
+- Blocker: the snippet builds from the GitHub URL, which currently requires login. It works only once the repository is public.
+- `compose.yaml` and `.env.example` are unchanged and no longer referenced by the README.
+
+### Sidebar version block (2026-12-25, owner review pending)
+
+- Owner request: added "Production" under the Gainflow version, a separator, and accent-colored links to the Gainflow and rsgain GitHub repositories (new tab). Affects all pages. Container rebuilt and served markup checked; no browser check.
+
 ## 16. Handoff and completion
 
 **Checkpoint procedure** (automatic, no user request):

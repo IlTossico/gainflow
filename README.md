@@ -1,65 +1,123 @@
+<p align="center">
+  <img src="gainflow/static/gainflow.svg" width="128" alt="Gainflow logo">
+</p>
+
 # Gainflow
 
-Gainflow measures track and album loudness and manages ReplayGain tags for a local music library. Compatible players use these tags to adjust playback volume. Gainflow does not normalize audio samples, convert files, move them or rename them.
+Self-hosted web interface for [rsgain](https://github.com/complexlogic/rsgain). Gainflow measures the loudness of your local music library and manages ReplayGain tags, so compatible players keep a consistent volume. It never re-encodes, moves or renames your files.
 
-**v0.1.0 is unreleased.** This is a personal project for private use on a trusted network. There is no authentication or public-facing security. Anyone who can reach the app can change tags and delete rollback history. Never expose it directly to the internet.
+> [!WARNING]
+> No authentication. Use it only on a trusted network and never expose it to the internet. Back up your music before writing tags.
 
-## Local installation
+![Dashboard](docs/images/dashboard.png)
 
-Use Docker Compose on Linux x86_64. Start with two existing, separate disposable directories outside the build context. Example .env next to compose.yaml
+## Features
 
-```dotenv
-MUSIC_DIR="/mnt/user/gainflow-test/music"
-CONFIG_DIR="/mnt/user/gainflow-test/config"
-GAINFLOW_PORT=127.0.0.1:8472
-GAINFLOW_USER=10001:10001
-TZ=Europe/Rome
+- Track and album gain, with clipping prevention
+- Incremental and full scans, folder or track selection, CSV export
+- Editable loudness profiles (ReplayGain 2.0, Spotify, Apple Music and more)
+- Tag preview before writing, restore from history
+- Daily, weekly or monthly automations
+- Dashboard with loudness, coverage and library health
+
+## How to install
+
+Requires Docker Compose on Linux x86_64. You only need this file; the first build downloads the source and takes a few minutes.
+
+```yaml
+services:
+  # Creates the settings folder with the right owner, then exits.
+  init:
+    build: https://github.com/IlTossico/gainflow.git
+    image: gainflow:local
+    user: "0:0"
+    entrypoint: ["chown", "99:100", "/config"]
+    volumes:
+      - /mnt/user/appdata/gainflow:/config
+
+  gainflow:
+    image: gainflow:local
+    pull_policy: never
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    user: "99:100"
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Rome
+      MUSIC_SOURCE: /mnt/user/music
+    ports:
+      - "8472:8472"
+    volumes:
+      - /mnt/user/music:/music
+      - /mnt/user/appdata/gainflow:/config
+      - /etc/localtime:/etc/localtime:ro
 ```
 
-Only `MUSIC_DIR` is required. Verify both host paths **before starting**. Docker Desktop may create a missing source directory even with automatic creation disabled. The app cannot reliably identify a different collection mounted at the same path.
+Adjust these values if needed:
 
-- Use separate, non-overlapping directories without links between them. Music mounts read/write at `/music`. Keep `/config` on writable local storage, never SMB/NFS. Its default host path is `/mnt/user/appdata/gainflow` on Unraid.
-- The default non-root UID:GID is `10001:10001`. It needs directory traversal, music read access, write access to files being tagged and permission to create and update files in config. Choose a suitable numeric identity. Avoid recursive permission changes.
-- The default host port is 8472 on all interfaces. The example limits access to this computer. For a trusted LAN, bind the NAS's private IP and chosen port instead. Restrict access at the firewall.
-- Compose mounts `/etc/localtime` read-only. Optional `TZ` overrides it. Substitute your IANA zone for the example, especially when Docker runs in a VM. Remove the localtime bind if unavailable. Check the displayed server time in Automations before enabling schedules.
+- **Music folder:** replace `/mnt/user/music` in both places.
+- **Time zone:** `TZ`, used by automations.
+- **User:** `99:100` is the Unraid default. Elsewhere, use your own UID:GID (in `entrypoint` and `user`).
+- **Port:** `8472:8472` listens on all interfaces; `127.0.0.1:8472:8472` limits access to this computer.
 
-Run `docker compose config` to check resolved paths and ports, then `docker compose up --build -d` from the repository. Building needs network access. Open http://127.0.0.1:8472 for the example. Save a theme in Settings, run `docker compose restart` and reload to check persistence. Inspect `docker compose logs` for startup failures. Stop with `docker compose down`. Back up the entire config directory while stopped before upgrades and maintain independent music backups.
+> [!IMPORTANT]
+> The user above (`99:100`, `nobody:users` on Unraid) needs **read and write** permission on the music folder and on the settings folder in appdata.
 
-One container runs one Uvicorn worker with FastAPI, SQLAlchemy, SQLite, Alembic and APScheduler. Startup migrates the database before serving requests. A patched rsgain 3.8 measures files in read-only Custom Mode. Mutagen and format-specific checks support selective metadata changes. Vanilla JavaScript, Tabler, Tabulator, Wunderbaum, Chart.js, Lucide and JetBrains Mono are served locally. No external runtime service is required.
+> [!WARNING]
+> Keep the settings folder on a local disk: the database is not supported on NFS or SMB. Music on a network share has not been tested.
 
-## Using Gainflow
+### Unraid
 
-1. In **Library**, check folders or the entire library. **Scan** measures new, changed and unmeasured tracks. **Full scan** forces fresh measurements after confirmation. Neither writes music. Recheck files after changes by another editor.
-2. Select or duplicate a **Profile**. The initial targets are ReplayGain 2.0 (−18 LUFS), Spotify Normal (−14), Quiet (−19), Loud (−11) and Apple Music (approximately −16). These are illustrative targets, not platform emulations or endorsements. Choose an integer from −30 to −5 LUFS. Editing a profile starts no work.
-3. Use **Preview tags** to compare proposed and existing values. Checked tracks take precedence over folders, then saved scan selections. Gain is in dB and sample peaks are linear. Rounded measurements can make a new target approximate (≈). Scan with that profile to obtain exact proposals. **Dashboard** reports the arithmetic mean of finite track measurements, range, distribution, clipping and latest operation.
-4. Back up your music. **Analyze and Apply** scans checked folders and writes eligible tags in one confirmed job. Alternatively, filter and sort results, check tracks and confirm **Apply selected** or **Remove selected tags**. Checked tracks hidden by filters remain selected. Apply replaces conflicting values and adds missing ones. CSV includes all matches, even off screen. Risky text gets an apostrophe prefix that spreadsheet software may strip on re-save.
-5. In **Settings**, choose the shared theme, enabled formats and analysis concurrency (1–32, default 1). Higher values run more independent measurement groups and use more CPU, memory and file descriptors. Both the profile and global settings must enable a format. A running job keeps its original options.
+1. From **Apps**, install **Compose Manager Plus**.
+2. In **Docker → Compose**, add a new stack named `gainflow`.
+3. Edit the stack, paste the file above, adjust the values and save.
+4. Click **Compose Up** and wait for the build to finish.
+5. Open `http://<server-ip>:8472`.
 
-Track Gain adjusts songs independently. Album Gain preserves relative loudness across a release. Both are enabled by default. Album grouping uses MusicBrainz release IDs where available, metadata and directory structure including disc folders. Tracks without an album remain independent. Known related members can be measured outside the selection. Incomplete, ambiguous or partly selected groups can defer album changes. Select the complete album explicitly to update it. Distant members outside known or inspected folders may go undetected.
+Turn on **Autostart** for the stack to start it with the server. To update, back up the appdata folder, stop the stack, delete the `gainflow:local` image and click **Compose Up** again.
 
-Clipping prevention limits gain at a 0 dB sample peak. Allow retains the target gain despite risk. Exclude skips at-risk tracks and defers affected album tags. Actual playback depends on the player.
+## How to use
 
-## Formats and recovery
+![Library](docs/images/library.png)
 
-| Files | Analysis | Tag operations |
-|---|---|---|
-| Native FLAC | Yes | Compatible Vorbis comments with sufficient padding |
-| MP2, MP3, PCM WAV, AIFF | Yes | Existing plain ID3v2.3 or v2.4 with sufficient padding |
-| Ogg Vorbis, WavPack, WMA v2, AAC-LC or ALAC in M4A/MP4 | Supported layouts only | Read-only |
-| Opus, including Opus inside other containers | Unsupported | Never modified in v0.1.0 |
+1. In **Library**, select folders or tracks and pick a profile.
+2. **Analyze** measures without writing. Use **Tag preview** to compare values.
+3. **Apply gain** or **Analyze & Apply** writes the tags after confirmation. **Remove gain** deletes them.
+4. Check **History** for results and restore.
 
-Unverified codecs, ambiguous streams, conflicting legacy tags or insufficient space can prevent operations. Only eligible ReplayGain track/album gain and peak fields are changed. Inspect skips and errors. The app checks paths, fingerprints and tags, records prior values or absence before writing, and reads back changes. Same-size replacements preserving modification time may escape detection. Avoid concurrent external edits.
+**Automations** repeat scans on a schedule and write tags only if you enable it. **Settings** controls formats and analysis threads.
 
-One job runs at a time. Progress reconnects across pages and browser sessions. Cancel stops further work at a safe point. Completed writes remain. Album writes are not atomic. After interruption, inspect uncertain files and rescan. Destructive work is never replayed automatically.
+## Supported formats
 
-**Automations** run daily, weekly or monthly at server local time using the current profile and incremental scans. Automatic writes require explicit opt-in. Missing dates and clock times are skipped. A repeated hour runs only at its earlier occurrence. Overlaps, downtime and dispatch delays over one second are not caught up. Reassign or delete all referencing schedules, including disabled ones, before deleting a profile.
+| Format | Analyze | Write tags |
+|---|:---:|:---:|
+| FLAC ¹ | ✅ | ✅ |
+| MP2, MP3, WAV (PCM), AIFF ² | ✅ | ✅ |
+| Ogg Vorbis, WavPack, WMA v2, M4A/MP4 (AAC-LC, ALAC) | ✅ | ❌ |
+| Opus (in any container) | ❌ | ❌ |
 
-**History** retains job snapshots, per-file outcomes and rollback records until explicitly deleted. Restore all eligible changes or selected files, newest first per track. Album changes can require all affected members. External changes or a different library identity can block restoration. Deleting all history permanently removes rollback across all libraries while keeping current analysis. Rollback cannot replace backups.
+¹ Native FLAC with enough tag padding. ² Existing ID3v2.3/2.4 tag with enough padding.
 
-**Clear analysis database** resets the catalog separately. When changing collections, disable schedules before stopping, mount the new collection, then use **Replace library** before scanning. This starts a new identity, preserves history and isolates previous rollback records. Recreate schedules for the new collection.
+Some files or layouts may be skipped for safety. Check the job results.
 
-## Scope and license
+## Recovery
 
-The browser retains the full catalog even though the results table renders a limited viewport. Very large libraries may use substantial memory. Optional FFmpeg-based audio processing or normalization is a future possibility outside this version.
+- **History** restores previous tag values, newest change first. Deleting history removes this option.
+- Cancelling a job keeps the writes already completed. After an interruption, check the results and rescan.
+- External edits can block a restore. Restore is not a backup.
+- To switch to another music collection, use **Settings → Replace library**. Earlier jobs can no longer be restored.
 
-GPL-3.0-only. See LICENSE and THIRD_PARTY_NOTICES.md. No updates, maintenance or support are planned or promised. Provided AS IS without warranties, at your own risk. Liability is excluded to the maximum extent permitted by applicable law, including for data loss, corrupted audio or metadata and downtime. Mandatory rights remain unaffected.
+## Possible future features
+
+- Audio processing and normalization with FFmpeg
+
+## Disclaimer
+
+Gainflow is a tool for managing files you already have. It provides no music, downloads or streaming. You are solely responsible for your library, including having the legal right to use every file in it. The author does not check, endorse or accept any liability for users' content, including unlicensed or infringing material.
+
+## License
+
+[GPL-3.0-only](LICENSE). Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Personal project, provided as is, without warranty, support or promised updates. Use at your own risk: to the extent permitted by law, no liability is accepted for data loss, corrupted audio or metadata, or downtime.
