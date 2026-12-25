@@ -26,43 +26,40 @@ Requires Docker Compose on Linux x86_64. You only need this file; it downloads a
 
 ```yaml
 services:
-  # Creates the settings folder with the right owner, then exits.
-  init:
-    image: ghcr.io/iltossico/gainflow:latest
-    user: "0:0"
-    entrypoint: ["chown", "99:100", "/config"]
-    volumes:
-      - /mnt/user/appdata/gainflow:/config
-
   gainflow:
     image: ghcr.io/iltossico/gainflow:latest
-    depends_on:
-      init:
-        condition: service_completed_successfully
-    user: "99:100"
+    container_name: Gainflow
+    # Starts as root only to set up appdata, then runs as PUID:PGID.
+    user: "0:0"
     restart: unless-stopped
     labels:
       net.unraid.docker.icon: https://raw.githubusercontent.com/IlTossico/gainflow/main/docs/images/icon.png
+      net.unraid.docker.webui: http://[IP]:[PORT:8472]/
     environment:
+      PUID: 99
+      PGID: 100
       TZ: Europe/Rome
-      MUSIC_SOURCE: /mnt/user/music
     ports:
       - "8472:8472"
     volumes:
-      - /mnt/user/music:/music
+      - type: bind
+        source: /mnt/user/music # your music folder
+        target: /music
+        bind:
+          create_host_path: false
       - /mnt/user/appdata/gainflow:/config
       - /etc/localtime:/etc/localtime:ro
 ```
 
 Adjust these values if needed:
 
-- **Music folder:** replace `/mnt/user/music` in both places.
+- **Music folder:** change only `source`, with the exact name (capital letters matter). Leave `target: /music` unchanged. The folder must already exist, otherwise the stack does not start.
 - **Time zone:** `TZ`, used by automations.
-- **User:** `99:100` is the Unraid default. Elsewhere, use your own UID:GID (in `entrypoint` and `user`).
+- **User:** `PUID` and `PGID`; `99:100` is the Unraid default. Elsewhere, use your own UID and GID.
 - **Port:** `8472:8472` listens on all interfaces; `127.0.0.1:8472:8472` limits access to this computer.
 
 > [!IMPORTANT]
-> The user above (`99:100`, `nobody:users` on Unraid) needs **read and write** permission on the music folder and on the settings folder in appdata.
+> The application user (`99:100`, `nobody:users` on Unraid) needs **read and write** permission on the music folder and on the settings folder in appdata.
 
 > [!WARNING]
 > Keep the settings folder on a local disk: the database is not supported on NFS or SMB. Music on a network share has not been tested.
@@ -76,6 +73,8 @@ Adjust these values if needed:
 5. Replace its content with the file above, adjust the values and save (**Ctrl+S**). The `.env` and **Labels** tabs need no changes.
 6. Close the editor, click the stack icon and choose **Compose Up**. Wait for the download to finish.
 7. Open `http://<server-ip>:8472`.
+
+Optionally, in the stack editor open **Settings** and set **Icon URL / Path** to the icon address above and **WebUI URL** to `http://[IP]:[PORT:8472]/`.
 
 To start Gainflow with the server, turn on the stack's **Autostart** switch.
 
@@ -101,7 +100,7 @@ To update, back up the appdata folder, then choose **Update Stack** from the sta
 | Ogg Vorbis, WavPack, WMA v2, M4A/MP4 (AAC-LC, ALAC) | ✅ | ❌ |
 | Opus (in any container) | ❌ | ❌ |
 
-¹ Native FLAC with enough tag padding. ² Existing ID3v2.3/2.4 tag with enough padding.
+¹ With enough tag padding. A leading ID3 tag is left untouched. ² Existing ID3v2.3/2.4 tag with enough padding.
 
 Some files or layouts may be skipped for safety. Check the job results.
 

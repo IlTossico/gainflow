@@ -14,17 +14,22 @@ function tagControls() {
   for (const button of document.querySelectorAll("#history-detail button")) button.disabled = busy || !!button.dataset.unavailable;
 }
 
+function shownChecks() {
+  return checkedTracks.size ? checkedTracks : autoChecked;
+}
+
 function selectionCell(path) {
   const input = document.createElement("input");
   input.type = "checkbox";
   input.value = path;
   input.setAttribute("aria-label", "Select " + path);
-  input.checked = checkedTracks.has(path);
+  input.checked = shownChecks().has(path);
   input.onchange = () => {
+    if (!checkedTracks.size) for (const ready of autoChecked) checkedTracks.add(ready);
     if (input.checked) checkedTracks.add(path);
     else checkedTracks.delete(path);
     invalidateContext();
-    syncSelection();
+    checksCleared = !checkedTracks.size;
     controls();
   };
   return input;
@@ -38,7 +43,6 @@ async function tagAction(operation, paths, source) {
   }
   const version = contextVersion;
   const reviewedJob = latest.id;
-  const analysisId = operation === "Apply" && paths === applyPaths ? analysisTicket?.id : undefined;
   const individual = operation === "Analyze and Apply" && checkedTracks.size > 0;
   pending = true;
   controls();
@@ -46,33 +50,30 @@ async function tagAction(operation, paths, source) {
   notice.textContent = "";
   try {
     const plan = await api("tag-plan", {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({operation, paths, source, individual, analysis_id: analysisId, library: latest.library,
+      body: JSON.stringify({operation, paths, source, individual, library: latest.library,
         profile_id: source ? undefined : selectedProfile().id})});
     const s = plan.snapshot;
     if (!source && (contextVersion !== version || latest.id !== reviewedJob)) throw new Error("Selection changed. Review again.");
-    const targets = individual ? paths : s.scope;
-    const action = operation === "Remove" ? "Remove gain and peak fields for enabled modes." :
-      source ? "Restore saved fields from job #" + source + "." :
-      "Add missing gain and peak fields and overwrite conflicting values.";
-    const folderNames = selected();
-    const folderReview = folderNames.slice(0, 8).map(p => "/" + p).join(", ") +
-      (folderNames.length > 8 ? " … (" + folderNames.length + " folders)" : "");
+    const wholeFolders = operation === "Analyze and Apply" && !individual;
+    const remove = operation === "Remove";
+    const action = remove ? "ReplayGain tags will be removed from these files." :
+      source ? "The tags saved before job #" + source + " will be restored." :
+      wholeFolders ? "New and changed files will be measured, then ReplayGain tags will be written. Existing values are replaced."
+        : "ReplayGain tags will be written to these files. Existing values are replaced.";
     const facts = element("dl", "", "effects");
     for (const [name, value] of [
       ["Profile", s.profile + " · " + s.target + " LUFS"],
-      ["Tags", s.mode + " · " + s.clipping + " clipping · " + s.formats.join(" ")],
-      ["Scope", source ? "Restore verified changes" : checkedTracks.size ? "Checked tracks only" :
-        "Selected folders · " + folderReview],
-      ["Files", plan.count + " reviewed · up to " + plan.candidates + " candidates"]
+      ["Gain", s.mode + (remove || source ? "" : " · " + s.clipping + " clipping")],
+      ["Files", plan.candidates === plan.count ? plan.count : plan.candidates + " of " + plan.count + " can be changed"]
     ]) facts.append(element("dt", name), element("dd", value));
-    const remove = operation === "Remove";
     const label = remove ? "Remove gain" : operation === "Apply" ? "Apply gain" :
       operation === "Analyze and Apply" ? "Analyze & Apply" : operation;
     if (!await ask({title: label + "?", action: label, danger: remove, check: remove,
       kind: remove ? "remove" : source ? "restore" : "apply",
-      body: [facts, action, textList(targets.map(path => path || "Entire library")),
-        "Only complete selected albums can change album tags. Files can fail individually.",
-        "Back up your music first. Rollback is not a backup."]})) return;
+      body: [action, facts,
+        wholeFolders ? textList(s.scope.map(path => path ? "/" + path : "Entire library")) : fileList(individual ? paths : s.scope),
+        ...(s.album ? [element("p", "Album tags change only when the whole album is selected.", "ask-note")] : []),
+        element("p", source ? "Keep a backup of your music." : "You can undo this from History, but keep a backup of your music.", "ask-note")]})) return;
     if (!source && (contextVersion !== version || latest.id !== reviewedJob)) throw new Error("Selection changed. Review again.");
     await api("tag-jobs", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({token: plan.token, confirmed: true})});
@@ -81,7 +82,6 @@ async function tagAction(operation, paths, source) {
     syncSelection();
     update(await api("jobs/latest"));
   } catch (error) {
-    if (analysisId) invalidateContext();
     notice.textContent = error.message;
   } finally {
     pending = false;
@@ -183,8 +183,14 @@ function historyFiles(job, host, rows, hasTags, onChoice) {
       };
       return input;
     }},
-    {title: "File", field: "path", formatter: cell => element("span", "/" + cell.getValue()), tooltip: true, widthGrow: 3, minWidth: 180},
-    {title: "Status", field: "status", formatter: "plaintext", tooltip: true, widthGrow: 1, minWidth: 110}
+    {title: "File", field: "path", formatter: cell => {
+      const path = cell.getValue();
+      const cut = path.lastIndexOf("/");
+      const name = element("span", path.slice(cut + 1));
+      if (cut > 0) name.append(element("span", " · " + path.slice(0, cut), "text-secondary"));
+      return name;
+    }, tooltip: true, widthGrow: 3, minWidth: 180},
+    {title: "Status", field: "status", formatter: "plaintext", tooltip: true, widthGrow: 2, minWidth: 180}
   ];
   if (rows.some(row => row.lufs != null)) columns.push({title: "LUFS", field: "lufs", sorter: "number", width: 80});
   if (hasTags) {
@@ -215,6 +221,9 @@ async function showHistoryJob() {
   const job = historyJobs.find(job => job.id === historySelected);
   if (!job) return detail.replaceChildren();
   const s = job.snapshot;
+  // These operations store file paths as their scope; the others store folders.
+  const tagsOnly = ["Apply", "Remove", "Restore"].includes(s.operation);
+  const folders = tagsOnly ? [...new Set(s.scope.map(path => path.slice(0, Math.max(path.lastIndexOf("/"), 0))))] : s.scope;
 
   const summary = panel("#" + job.id + " · " + s.operation);
   const meta = element("p", "", "text-secondary");
@@ -228,7 +237,8 @@ async function showHistoryJob() {
     ["deferred", "Deferred"], ["removed", "Catalog removals"], ["error", "Errors"]
   ].filter(([key]) => job[key] || key === "processed").map(([key, label]) =>
     [label, job[key] + (key === "processed" && job.total != null ? "/" + job.total : "")])));
-  summary.append(meta, counts, element("div", job.activity ?? "", job.error ? "text-danger" : "text-secondary"));
+  summary.append(meta, counts, element("div", job.error && tagsOnly ? job.error + (job.error === 1 ? " file was" : " files were") +
+    " not changed. The reason is in the Files list." : job.activity ?? "", job.error ? "text-danger" : "text-secondary"));
 
   const settingsUsed = panel("Settings used");
   const rows = element("dl", "", "history-settings");
@@ -236,7 +246,7 @@ async function showHistoryJob() {
     ["Profile", s.profile], ["Target", s.target + " LUFS"], ["Mode", s.mode], ["Clipping", s.clipping],
     ["Formats", s.formats?.join(" ")], ["Engine", s.engine], ["Threads", s.workers],
     ["Full scan", s.full && "Yes"], ["Selected tracks", s.track_count],
-    ["Folders", s.scope.map(p => p || "Entire library").join(", ")],
+    [folders.length === 1 ? "Folder" : "Folders", folders.map(p => p ? "/" + p : tagsOnly ? "/" : "Entire library").join("\n")],
     ["Automation", s.automation && s.operation !== "Restore" && "#" + s.automation],
     ["Restores job", s.source && "#" + s.source], ["Library", job.library]
   ]) if (value) rows.append(element("dt", name), element("dd", value));

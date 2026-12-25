@@ -123,9 +123,9 @@ function filterResults(reset = true) {
 }
 
 function syncSelection() {
-  const count = checkedTracks.size;
+  const count = shownChecks().size;
   const total = activePaths.size;
-  pickAll.checked = !!total && count === total;
+  pickAll.checked = !!total && count >= total;
   pickAll.indeterminate = count > 0 && count < total;
   pickAll.disabled = !total;
   byId("selection").hidden = !count;
@@ -140,7 +140,7 @@ function syncSelection() {
 
 function syncVisibleChecks() {
   for (const input of byId("results").querySelectorAll(".tabulator-row input")) {
-    const checked = checkedTracks.has(input.value);
+    const checked = shownChecks().has(input.value);
     if (input.checked !== checked) input.checked = checked;
   }
 }
@@ -149,7 +149,7 @@ function selectFiltered(all) {
   checkedTracks.clear();
   if (all) for (const path of activePaths) checkedTracks.add(path);
   invalidateContext();
-  syncSelection();
+  checksCleared = !checkedTracks.size;
   controls();
 }
 

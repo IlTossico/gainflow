@@ -529,7 +529,7 @@ label.option { margin: 0; }
 .history-counts dd { font: 20px/1.4 var(--tblr-font-monospace); }
 .history-settings { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 20px; margin: 0; }
 .history-settings dt { color: var(--secondary); font-weight: 400; }
-.history-settings dd { margin: 0; }
+.history-settings dd { margin: 0; white-space: pre-line; }
 #schedule-events { font: 13px/1.8 var(--tblr-font-monospace); overflow-wrap: anywhere; }
 
 .files-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
@@ -564,7 +564,7 @@ label.option { margin: 0; }
 .effects dt { font-weight: 600; }
 .effects dd { margin: 0; }
 .confirm-row { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
-#moved, #ask { width: min(520px, calc(100vw - 32px)); padding: 20px; background: var(--surface); color: var(--tblr-body-color); border: var(--line); border-radius: var(--tblr-border-radius); }
+#moved, #ask { width: min(600px, calc(100vw - 32px)); padding: 20px; background: var(--surface); color: var(--tblr-body-color); border: var(--line); border-radius: var(--tblr-border-radius); }
 :is(#moved, #ask)::backdrop { background: rgb(0 0 0 / .6); }
 #moved > p { margin: 14px 0 10px; }
 :is(#moved, #ask) button {
@@ -578,6 +578,9 @@ label.option { margin: 0; }
 #ask p { margin: 0 0 10px; }
 #ask { overflow-wrap: anywhere; }
 .ask-list { max-height: min(30vh, 220px); overflow: auto; margin: 0 0 12px; padding: 8px 10px; list-style: none; border: var(--line); border-radius: var(--tblr-border-radius); font: 13px/1.6 var(--tblr-font-monospace); }
+.ask-list ul { margin: 2px 0 8px; padding-left: 14px; list-style: none; }
+.ask-list strong { font-weight: 600; }
+#ask .ask-note { margin-bottom: 4px; font-size: 13px; color: var(--secondary); }
 .ask-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 #ask #ask-cancel { --icon: url(ban.svg); color: var(--secondary); }
 #ask-ok[data-kind="apply"] { --icon: url(tags.svg); }

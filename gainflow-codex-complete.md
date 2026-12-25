@@ -787,6 +787,20 @@ Owner review follow-up (2026-12-24):
 - README now uses the image. `compose.yaml` still builds locally.
 - Pending owner: commit, push, make repository and package public.
 
+- 2026-12-25: owner tried the image on Unraid (running, icon shown) and asked for a single container. The image entrypoint now handles a root start: non-recursive chown of `/config`, then `setpriv` to `PUID:PGID` (default 99:100); non-root starts are unchanged. README drops the `init` service. Checked locally: named volume, uvicorn runs as 99:100 with no extra groups, HTTP 200; `compose.yaml` still works. Not yet published or tried on Unraid.
+
+- 2026-12-25 defect (owner, Unraid): the README snippet's short volume syntax let Docker create a missing music folder, which became a new share. README now uses a long bind with `create_host_path: false` and one `x-music` anchor; also adds the `net.unraid.docker.webui` label and manual stack icon/WebUI settings. Checked: Linux daemon path fails with "bind source path does not exist"; Docker Desktop Windows paths are still auto-created, so Unraid confirmation is pending.
+
+- 2026-12-25, owner requests: the app opens on Dashboard instead of Library; the music folder is written once. `MUSIC_SOURCE` and the `x-music` anchor are gone: `catalog.music_source()` reads the mount root from `/proc/self/mountinfo` (`/mnt/user/Musica` gives `/Musica`), and older stored full paths still match by suffix. Limits: a folder that is itself a mounted disk always reads `/`, so swapping such disks is not noticed; same for equal paths on different disks. Checked on disposable Linux folders: first start, old stored value, changed folder, keep, replace. No browser test; Unraid pending.
+
+### First Unraid test fixes (2026-12-25, owner review pending)
+
+- Defect: Apply failed on 22 FLAC files with "Not native FLAC". Probable cause: an ID3v2 tag before the stream (analysis skips it, the writer refused it). `tag_fields.flac` now steps over it untouched and refuses only if it holds ReplayGain fields. Synthetic v2.3/v2.4 prefixes with artwork: apply verified, prefix and stream metadata intact, restore byte-identical; conflicting prefix refused; plain FLAC unchanged. The owner's files are not confirmed yet.
+- Library (owner approved): "Apply gain" now depends on saved results, not on the analysis just run: every known track in scope valid for the profile settings, at least one writable tag differing. It survives reload and selection changes. `analysis_id` removed from the tag plan API; the review token, fingerprints and confirmation remain. Files added since the last scan are not detected by the button. Logic checked in Node on real API output.
+- Confirmation dialog: folder named once with file names below, format list and scope row removed, shorter text. History: "Folders" lists unique folders instead of every file, file name shown before its folder, wider Status, clearer error summary. No browser test.
+
+- Library (owner request): while "Apply gain" covers a folder selection, its tracks appear checked. The scope stays the folder; unticking one switches to explicit tracks, unticking all returns the button to Analyze. Logic checked in Node with a fake page; no browser test.
+
 ## 16. Handoff and completion
 
 **Checkpoint procedure** (automatic, no user request):

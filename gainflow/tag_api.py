@@ -31,7 +31,6 @@ class Selection(BaseModel):
     library: str
     profile_id: int | None = None
     individual: StrictBool = False
-    analysis_id: int | None = Field(default=None, strict=True, gt=0)
     source: int | None = None
     paths: list[str] = Field(min_length=1)
 
@@ -90,15 +89,6 @@ def plan(request: Selection):
         snapshot["operation"] = request.operation
         if tracks is not None:
             snapshot["track_count"] = len(tracks)
-        if request.analysis_id is not None:
-            saved = current.get("snapshot", {})
-            keys = ("profile_id", "target", "mode", "formats", "clipping", "engine", "build", "peak", "ceiling")
-            if (request.operation != "Apply" or current.get("id") != request.analysis_id
-                    or current["state"] not in ("completed", "partial") or saved.get("operation") != "Analyze"
-                    or any(saved.get(key) != snapshot[key] for key in keys)
-                    or not set(paths).issubset(r["path"] for r in rows if r["job"] == request.analysis_id
-                                               and r["selected"] and not r["stale"] and r["state"] == "measured")):
-                raise HTTPException(409, "Analysis context changed. Analyze the selection again.")
         if request.operation != "Analyze and Apply":
             items = jobs.selected_items(rows, snapshot, paths)
         else:

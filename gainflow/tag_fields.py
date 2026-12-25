@@ -40,6 +40,15 @@ def field(name):
 
 
 def flac(f):
+    start = 0
+    head = read(f, 10)
+    if head[:3] == b"ID3":
+        # Some taggers put an ID3v2 tag before the FLAC stream. Leave it untouched.
+        require(BitPaddedInt.has_valid_padding(head[6:]), "Invalid ID3 boundary")
+        data = read(f, int(BitPaddedInt(head[6:])))
+        require(b"replaygain" not in data.replace(b"\0", b"").lower(), "Conflicting gain fields in leading ID3 tag")
+        start = f.tell()
+    f.seek(start)
     require(read(f, 4) == b"fLaC", "Not native FLAC")
     blocks = []
     while True:
@@ -60,7 +69,7 @@ def flac(f):
     tags = VCFLACDict(raw, errors="strict")
     require(tags.write() == raw, "Lossy Vorbis comment conversion")
     entries = [(field(key), [key, value]) for key, value in tags]
-    offset = 4 + sum(4 + len(data) for _, data in blocks[:index])
+    offset = start + 4 + sum(4 + len(data) for _, data in blocks[:index])
 
     def render(items):
         tags.clear()

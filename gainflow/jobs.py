@@ -80,6 +80,7 @@ def results(snapshot=None):
             item["profile"] = saved["profile"]
             item["target"] = saved["target"]
             item["mode"] = saved["mode"]
+            item["clipping"] = saved["clipping"]
         data.append(item)
     return data
 

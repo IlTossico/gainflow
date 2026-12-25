@@ -39,4 +39,6 @@ ENV PYTHONDONTWRITEBYTECODE=1
 USER 10001:10001
 RUN pip check && rsgain --version && rsgain custom -h && python -c "import sqlite3, fastapi.sse, gainflow.main; print(sqlite3.sqlite_version)"
 EXPOSE 8472
+# Started as root: give /config to PUID:PGID (not recursively), then drop to it.
+ENTRYPOINT ["sh", "-c", "if [ $(id -u) = 0 ]; then u=${PUID:-99} g=${PGID:-100}; chown $u:$g /config || exit 1; exec setpriv --reuid=$u --regid=$g --clear-groups \"$@\"; fi; exec \"$@\"", "--"]
 CMD ["uvicorn", "gainflow.main:app", "--host", "0.0.0.0", "--port", "8472", "--workers", "1"]

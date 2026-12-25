@@ -86,16 +86,25 @@ def scope(paths):
     return result
 
 
+def music_mount():
+    with open("/proc/self/mountinfo", encoding="utf8", errors="replace") as mounts:
+        return next((parts for line in mounts if (parts := line.split())[4] == "/music"), None)
+
+
+def music_source():
+    """Host folder behind /music, relative to its filesystem (/mnt/user/Music gives /Music)."""
+    parts = music_mount()
+    return parts and parts[3].replace("\\040", " ")
+
+
 def mount_identity():
     # A Docker bind can be on the same device as its parent.
-    with open("/proc/self/mountinfo", encoding="utf8", errors="replace") as mounts:
-        for line in mounts:
-            parts = line.split()
-            if parts[4] == "/music":
-                with directory("") as fd:
-                    info = os.fstat(fd)
-                    return parts[0], info.st_dev, info.st_ino
-    raise ValueError("Missing music mount")
+    parts = music_mount()
+    if not parts:
+        raise ValueError("Missing music mount")
+    with directory("") as fd:
+        info = os.fstat(fd)
+        return parts[0], info.st_dev, info.st_ino
 
 
 def contains(folder, path):

@@ -79,6 +79,26 @@ function textList(items) {
   return list;
 }
 
+// Name each folder once, then its files.
+function fileList(paths) {
+  const folders = new Map();
+  for (const path of paths) {
+    const cut = path.lastIndexOf("/");
+    const folder = "/" + path.slice(0, Math.max(cut, 0));
+    if (!folders.has(folder)) folders.set(folder, []);
+    folders.get(folder).push(path.slice(cut + 1));
+  }
+  const list = element("ul", "", "ask-list");
+  for (const [folder, names] of folders) {
+    const item = element("li", "");
+    const files = element("ul", "");
+    files.append(...names.map(name => element("li", name)));
+    item.append(element("strong", folder), files);
+    list.append(item);
+  }
+  return list;
+}
+
 function metrics(items) {
   return items.map(([name, value, style = ""]) => {
     const group = element("div");
@@ -118,7 +138,7 @@ function jobDuration(job) {
 
 function navigate() {
   const views = ["dashboard", "library", "profiles", "automations", "history", "settings"];
-  const name = views.find(id => location.hash === "#" + id) || "library";
+  const name = views.find(id => location.hash === "#" + id) || "dashboard";
   for (const id of views) byId(id).hidden = id !== name;
   for (const link of document.querySelectorAll("nav a")) {
     if (link.hash === "#" + name) {
@@ -147,16 +167,17 @@ function selected() {
 }
 
 let contextVersion = 0;
-let analysisTicket;
 let catalogScopeCount = 0;
 let applyPaths = [];
+// Tracks shown as checked because Apply gain covers the whole folder selection.
+let autoChecked = new Set();
+let checksCleared = false;
 let cancelling;
 const actionNames = {analyze: "Analyze", combined: "Analyze & Apply", full: "Full scan", remove: "Remove gain"};
 
 function invalidateContext() {
   contextVersion++;
-  analysisTicket = null;
-  applyPaths = [];
+  checksCleared = false;
   clearPreview();
   byId("preview-info").open = false;
 }
@@ -167,7 +188,31 @@ function initiator(job) {
   return {"Analyze and Apply": "combined", Remove: "remove", Apply: "analyze", Restore: "analyze"}[operation];
 }
 
+// Paths ready to write without measuring again: every catalogued track in scope
+// has a valid result for these profile settings and at least one tag differs.
+function readyPaths() {
+  const p = selectedProfile();
+  const folders = selected();
+  if (!p || checksCleared || libraryDirty || latest.state === "running" || !(checkedTracks.size || folders.length)) return [];
+  const mode = ["track", "album"].filter(key => p[key]).join(" + ");
+  const paths = [];
+  let changes = false;
+  for (const row of rows) {
+    if (!(checkedTracks.size ? checkedTracks.has(row.path) : inFolders(row.path))) continue;
+    if (!p.formats.includes(row.path.slice(row.path.lastIndexOf(".")).toLowerCase())) continue;
+    if (row.stale || !row.selected) return [];
+    if (row.state !== "measured") continue;
+    if (row.target !== p.target || row.mode !== mode || row.clipping !== p.clipping || p.album && row.album_stale) return [];
+    if (row.assessment?.excluded) continue;
+    paths.push(row.path);
+    changes ||= !!(row.tag_changes && row.writable);
+  }
+  return changes ? paths : [];
+}
+
 function controls() {
+  applyPaths = readyPaths();
+  autoChecked = new Set(applyPaths);
   const running = latest.state === "running";
   const busy = pending || !latest.library || running;
   const folders = selected();
@@ -200,6 +245,7 @@ function controls() {
   byId("moved-keep").disabled = busy;
   byId("busy-note").hidden = !running;
   tagControls();
+  if (tableReady) syncSelection();
 }
 
 function scopeTracks() {
@@ -611,12 +657,6 @@ async function refresh(preview = false) {
     libraryDirty = false;
     rows = preview ? data.rows : data;
     countCatalogScope();
-    if (!preview && analysisTicket && analysisTicket.id === latest.id && analysisTicket.version === contextVersion &&
-        ["completed", "partial"].includes(latest.state)) {
-      applyPaths = rows.filter(r => r.job === latest.id && r.selected && !r.stale &&
-        r.state === "measured" && !r.assessment?.excluded &&
-        (checkedTracks.size ? checkedTracks.has(r.path) : inFolders(r.path))).map(r => r.path);
-    }
     const available = new Set(rows.map(r => r.path));
     for (const path of checkedTracks) if (!available.has(path)) checkedTracks.delete(path);
     updatePreviewSummary();
@@ -642,8 +682,6 @@ function update(job) {
     updatePreviewSummary();
   }
   if (latest.id !== job.id || latest.library !== job.library || latest.generation !== job.generation) {
-    applyPaths = [];
-    if (analysisTicket?.id !== job.id) analysisTicket = null;
     cancelling = null;
     byId("preview-info").open = false;
   }
@@ -672,7 +710,6 @@ function update(job) {
 }
 
 async function submit(url, body) {
-  const version = contextVersion;
   if (url === "library") invalidateContext();
   if (url === "jobs") body.profile_id = selectedProfile().id;
   pending = true;
@@ -680,9 +717,8 @@ async function submit(url, body) {
   byId("notice").textContent = "";
   say(byId("maintenance"), "");
   try {
-    const submitted = await api(url, {method: "POST", headers: {"Content-Type": "application/json"},
+    await api(url, {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({...body, library: latest.library})});
-    if (url === "jobs" && version === contextVersion) analysisTicket = {id: submitted.id, version};
     update(await api("jobs/latest"));
     if (body.action && body.action !== "keep") say(byId("maintenance"), body.action === "clear"
       ? "Analysis cleared. Job history preserved." : "New library ready. Select folders in Library.", "ok");

@@ -44,7 +44,7 @@
   <main>
     <div id="connection" role="status"></div>
     <div id="notice" role="alert" class="text-danger"></div>
-    <section id="dashboard" hidden>
+    <section id="dashboard">
       <h1>Dashboard</h1>
       <dl id="stats" class="panel metrics"></dl>
       <div class="analysis">
@@ -91,7 +91,7 @@
         </section>
       </div>
     </section>
-    <section id="library">
+    <section id="library" hidden>
       <div class="library-heading">
         <h1>Library</h1>
         <button id="folder-toggle" aria-controls="folder-pane" aria-expanded="true">Folders</button>
@@ -128,7 +128,7 @@
                     <h3>Analyze</h3>
                     <p>Reuse valid measurements without writing tags. Use the circular arrow to analyze again.</p>
                     <h3>Apply gain</h3>
-                    <p>Review calculated gains for the current selection before confirming the write.</p>
+                    <p>Analyze becomes Apply gain when every known track in the selection has a valid result and tags differ. Nothing is measured again. Added files? Use the circular arrow first.</p>
                     <h3>Analyze &amp; Apply</h3>
                     <p>Measure and write tags after confirmation.</p>
                     <h3>Full scan</h3>

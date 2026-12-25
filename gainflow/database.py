@@ -1,12 +1,11 @@
 import json
-import os
 from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, event, text
 
-from .catalog import READERS
+from .catalog import READERS, music_source
 
 engine = create_engine("sqlite:////config/gainflow.sqlite3", connect_args={"timeout": 5})
 
@@ -30,7 +29,7 @@ def migrate():
 
 
 def save_music_source(only_missing=False):
-    source = os.environ.get("MUSIC_SOURCE")
+    source = music_source()
     if not source:
         return
     with engine.begin() as conn:
@@ -39,10 +38,11 @@ def save_music_source(only_missing=False):
 
 
 def music_changed():
-    source = os.environ.get("MUSIC_SOURCE")
+    source = music_source()
     with engine.connect() as conn:
         stored = conn.scalar(text("SELECT music_source FROM settings WHERE id=1"))
-    return bool(source and stored and source != stored)
+    # Older versions stored the full host path.
+    return bool(source and stored and not stored.endswith(source))
 
 
 def read_settings():
