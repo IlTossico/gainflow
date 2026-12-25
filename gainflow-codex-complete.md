@@ -18,7 +18,7 @@ v0.1.0 tickets T01–T09 are complete (§15). Current work is the UI redesign, o
 **Run** (PowerShell: Git Bash drops `TZ`):
 
 ```
-$base="$env:LOCALAPPDATA\Temp\gainflow-t01-23dec-8a3c"; $env:MUSIC_DIR="$base\music"; $env:CONFIG_DIR="$base\config"; $env:TZ="Europe/Rome"; $env:GAINFLOW_PORT="127.0.0.1:8472"; docker compose up -d --build
+$base="$env:LOCALAPPDATA\Temp\gainflow-t01-23dec-8a3c"; $env:MUSIC_DIR="$base\music"; $env:CONFIG_DIR="$base\config"; $env:TZ="Europe/Rome"; $env:LOGIN_PASSWORD="gainflow-dev"; $env:GAINFLOW_PORT="127.0.0.1:8472"; docker compose up -d --build
 docker update --restart unless-stopped gainflow-gainflow-1
 ```
 
@@ -67,7 +67,7 @@ Implementation: GPT-6.2 Medium recommended for routine ticket work; use High for
 
 - Default host port **8472**, configurable in Compose. One configurable host music directory mounted at `/music` (read/write for tag operations); support arbitrary host paths. Default Unraid appdata mapping `/mnt/user/appdata/gainflow:/config`. Persist database, settings, profiles, schedules, history and rollback records there. No application data in the music tree.
 - Use host timezone through `/etc/localtime` read-only where supported; scheduling and displayed dates must use the correct local timezone. No mandatory PUID/PGID variables. Run non-root; document required host ownership/permissions and how to configure the runtime user if necessary. Do not recursively change host permissions. Music is expected to reside on SSD, but do not assume storage type in code.
-- No login, registration, roles or authentication. Intended for trusted LAN only. Do not expose directly to the internet. Despite the absence of public-facing security features, enforce filesystem containment, safe argument handling and basic input validation to prevent accidental damage. No shell interpolation of filenames. Do not follow symlinks outside the music root.
+- One user signs in with `LOGIN_USER` (default `admin`) and `LOGIN_PASSWORD` (required, no default) from the compose file; no registration or roles (owner decision 2026-12-25, supersedes the original no-login rule). Intended for trusted LAN only. Do not expose directly to the internet. Despite the absence of public-facing security features, enforce filesystem containment, safe argument handling and basic input validation to prevent accidental damage. No shell interpolation of filenames. Do not follow symlinks outside the music root.
 
 ## 3. Library and incremental scanning
 
@@ -110,7 +110,7 @@ Implementation: GPT-6.2 Medium recommended for routine ticket work; use High for
 
 Create concise English documentation suitable for a software repository:
 
-- `README.md`: purpose, status, all implemented features, architecture/stack, Docker installation and configuration (port 8472, mounts, timezone, permissions), usage, ReplayGain behavior, limitations, backups, license and future possibilities. Clearly distinguish implemented functionality from planned functionality. Explicitly list Opus (including Opus in other containers) as unsupported and never modified in v0.1.0. Future possibilities include optional FFmpeg-based audio processing/normalization, not part of this release; do not promise implementation or maintenance. State this is a personal project for private/local use, no authentication or public-facing security, never expose directly to the internet, no updates, maintenance or support are planned or promised. Software provided AS IS, without warranties, at user's own risk. Exclude liability to the maximum extent permitted by applicable law, including data loss, corrupted audio/metadata and downtime; do not claim legally absolute immunity or override mandatory law. Use GPL-compatible wording.
+- `README.md`: purpose, status, all implemented features, architecture/stack, Docker installation and configuration (port 8472, mounts, timezone, permissions), usage, ReplayGain behavior, limitations, backups, license and future possibilities. Clearly distinguish implemented functionality from planned functionality. Explicitly list Opus (including Opus in other containers) as unsupported and never modified in v0.1.0. Future possibilities include optional FFmpeg-based audio processing/normalization, not part of this release; do not promise implementation or maintenance. State this is a personal project for private/local use, basic sign-in only and no public-facing security, never expose directly to the internet, no updates, maintenance or support are planned or promised. Software provided AS IS, without warranties, at user's own risk. Exclude liability to the maximum extent permitted by applicable law, including data loss, corrupted audio/metadata and downtime; do not claim legally absolute immunity or override mandatory law. Use GPL-compatible wording.
 - `CHANGELOG.md`: version-based feature/change/fix record starting with v0.1.0. List the actual implemented features; keep future ideas in README rather than claiming they are released. Keep subsequent versions distinct.
 - `LICENSE`: complete unmodified official GNU GPL v3 text; project licensed GPL-3.0 (use GPL-3.0-only unless owner specifies otherwise). Verify dependency license compatibility, including bundled rsgain, assets and fonts. Do not invent copyright holder or year; use confirmed repository owner information or ask if needed.
 - `THIRD_PARTY_NOTICES.md`: accurate dependency/asset attribution, versions and license notices, including required full license texts or source availability obligations as applicable. Comply with GPL distribution obligations if distributing binaries/images; a notice alone is not necessarily sufficient.
@@ -151,7 +151,7 @@ The owner wants consistent playback loudness on a local Unraid music library wit
 - Opus, including Opus inside other containers; R128/Opus header-gain implementation.
 - Re-encoding, audio waveform normalization, FFmpeg processing as an app feature, media editing, deleting/moving/renaming music, unrelated tag or artwork editing.
 - Music playback, streaming, discovery or integration with other media servers; external online metadata lookup.
-- Native desktop app, app-store publication, cloud or public-facing deployment, login/registration/roles, multi-user access management, extra containers and background services.
+- Native desktop app, app-store publication, cloud or public-facing deployment, registration/roles, multi-user access management, extra containers and background services.
 - Automatic rollback after cancellation, destructive job resume/catch-up, full-file backup storage, move detection via hashing, and unrelated features. Some format-specific writes may remain disabled when safety cannot be established; list actual limitations honestly.
 
 ### Release acceptance
@@ -824,7 +824,18 @@ Owner review follow-up (2026-12-24):
 - Minor: read-only formats are skipped with the right reason, not counted as errors; music folder change compares the exact path; folders named like `X: Live` accepted.
 - Checks: temporary script (removed), synthetic WAV and FLAC, network-less containers. Eight defects reproduced, all nine cases passed after, including the restore cases of fixes 1–4. `node --check` passed. Not tested: browser UI (confirmation dialog, tooltips), MP3/MP2/AIFF. The running container was not rebuilt.
 - Owner request: "?" popover on the Automations Schedule block: one job at a time, overlapping runs are skipped, choose different times. Visual review is the owner's.
-- Open: 13. The owner chose a username and password; it needs its own plan and changes the no-login rule in §2.
+- 13 (login) is implemented in the next entry.
+
+### Sign-in page (2026-12-25, not committed, owner visual review pending)
+
+- Purpose: stop other web pages (DNS rebinding included) from using the API. Known default credentials would defeat it, so the password is required and has no default. No host allowlist and no HTTPS requirement (owner decision).
+- `auth.py`: ASGI middleware protects everything except `/login`, `/api/login` and `/static/`. Signed HttpOnly, SameSite=Lax cookie, 30 days, renewed on use at most once a day. The signing key is in the database (migration 0009) and is combined with the credentials: restarts keep sessions, changing user or password ends them. A wrong login waits one second.
+- Without a password the web interface is locked, with a warning on the login page and in the log. Existing automations still run.
+- UI: `login.html`, always dark; "Sign out" in Settings. An expired session returns to the login page. Dashboard and Library pages unchanged; only the shared request code in `library.js` was touched.
+- Limits: sign out removes the cookie from the browser but does not revoke a copied one; without HTTPS the password crosses the LAN unencrypted.
+- Checks: `node --check`; image built; curl on disposable containers with an empty music folder: locked state and log warning, 401 on APIs and event stream without a session, wrong and correct login, tampered cookie, sessions aged 2, 29 and 31 days, sign-out response, restart, changed password. Not tested: browser UI. The running container was not rebuilt.
+
+- Owner request: the History File column shows the full path (`/folder/file`), cut on the left when too long (replaces "file name · folder"). `node --check`; no browser test.
 
 ## 16. Handoff and completion
 

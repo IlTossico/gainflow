@@ -46,8 +46,14 @@ function updateSettingsSave() {
   button.disabled = !settingsDirty();
 }
 
+// Also used by api() in library.js.
+function requireSession(response) {
+  if (response.status === 401) location.replace("/login" + location.hash);
+}
+
 async function settings(options) {
   const response = await fetch("/api/settings", options);
+  requireSession(response);
   if (!response.ok) throw new Error(response.statusText);
   return response.json();
 }
@@ -106,5 +112,14 @@ form.onsubmit = async event => {
   } finally {
     themeToggle.disabled = workers.disabled = globalFormats.parentElement.disabled = false;
     updateSettingsSave();
+  }
+};
+
+document.querySelector("#sign-out").onclick = async () => {
+  try {
+    await api("logout", {method: "POST"});
+    location.replace("/login");
+  } catch {
+    document.querySelector("#notice").textContent = "Could not sign out. Try again.";
   }
 };

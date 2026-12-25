@@ -191,9 +191,13 @@ function historyFiles(job, host, rows, hasTags, onChoice) {
     {title: "File", field: "path", formatter: cell => {
       const path = cell.getValue();
       const cut = path.lastIndexOf("/");
-      const name = element("span", path.slice(cut + 1));
-      if (cut > 0) name.append(element("span", " · " + path.slice(0, cut), "text-secondary"));
-      return name;
+      // Cut long paths on the left, so the file name stays visible.
+      const clip = element("span", "", "path-end");
+      const full = element("bdi", "");
+      full.dir = "ltr";
+      full.append(element("span", "/" + path.slice(0, cut + 1), "text-secondary"), path.slice(cut + 1));
+      clip.append(full);
+      return clip;
     }, tooltip: textTooltip, widthGrow: 3, minWidth: 180},
     {title: "Status", field: "status", formatter: "plaintext", tooltip: textTooltip, widthGrow: 2, minWidth: 180}
   ];

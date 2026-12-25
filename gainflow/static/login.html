@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="/static/gainflow.svg" type="image/svg+xml">
+  <title>Sign in · Gainflow</title>
+  <link rel="stylesheet" href="/static/tabler.min.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <script defer src="/static/login.js"></script>
+</head>
+<body class="login">
+  <main>
+    <h1 class="brand"><img src="/static/gainflow.svg" width="38" height="38" alt=""><span>Gainflow</span></h1>
+    <form>
+      <label class="form-label" for="username">Username</label>
+      <input id="username" class="form-control" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+      <label class="form-label" for="password">Password</label>
+      <input id="password" class="form-control" type="password" autocomplete="current-password" required>
+      <button type="submit">Sign in</button>
+      <p id="login-status" role="alert"></p>
+    </form>
+  </main>
+</body>
+</html>

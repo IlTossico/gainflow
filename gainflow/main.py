@@ -11,13 +11,13 @@ from pathlib import Path
 from typing import Literal
 
 from sqlalchemy import text
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from . import automations, catalog, database, jobs, mutations, profiles, tag_fields
+from . import auth, automations, catalog, database, jobs, mutations, profiles, tag_fields
 from .preview import compare, preview
 from . import tag_api
 
@@ -35,6 +35,7 @@ async def lifespan(app):
     if not re.search(r"\brsgain 3\.8(?:\.0)?\s", banner, re.I):
         raise RuntimeError(f"Unexpected rsgain version: {banner}")
     database.migrate()
+    auth.startup()
     database.save_music_source(only_missing=True)
     jobs.recover()
     automations.startup()
@@ -47,6 +48,7 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(auth.RequireSession)
 app.include_router(profiles.router)
 app.include_router(tag_api.router)
 app.include_router(automations.router)
@@ -63,6 +65,37 @@ class Settings(BaseModel):
 @app.get("/")
 def index():
     return FileResponse(static / "index.html")
+
+
+@app.get("/login")
+def login_page():
+    return FileResponse(static / "login.html")
+
+
+@app.get("/api/login")
+def login_state():
+    return {"configured": auth.configured}
+
+
+class Login(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str = Field(max_length=1024)
+    password: str = Field(max_length=1024)
+
+
+@app.post("/api/login")
+async def login(request: Login, response: Response):
+    if not auth.matches(request.username, request.password):
+        await asyncio.sleep(1)
+        raise HTTPException(401, "Wrong username or password")
+    auth.sign_in(response)
+    return {}
+
+
+@app.post("/api/logout")
+def logout(response: Response):
+    auth.sign_out(response)
+    return {}
 
 
 @app.get("/api/settings")

@@ -3,6 +3,8 @@ services:
     build: .
     user: "${GAINFLOW_USER:-10001:10001}"
     environment:
+      - LOGIN_USER
+      - LOGIN_PASSWORD
       - TZ
     ports:
       - "${GAINFLOW_PORT:-8472}:8472"

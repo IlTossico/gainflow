@@ -18,6 +18,7 @@ function element(tag, text, classes = "") {
 
 async function api(url, options) {
   const response = await fetch("/api/" + url, options);
+  requireSession(response);
   const data = await response.json();
   if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed");
   return data;
@@ -775,4 +776,8 @@ stream.onmessage = event => {
   byId("connection").textContent = "";
   update(JSON.parse(event.data));
 };
-stream.onerror = () => { byId("connection").textContent = "Progress disconnected. Reconnecting…"; };
+stream.onerror = () => {
+  byId("connection").textContent = "Progress disconnected. Reconnecting…";
+  // A refused stream does not retry: check whether the session has ended.
+  if (stream.readyState === EventSource.CLOSED) settings().catch(() => {});
+};

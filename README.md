@@ -7,7 +7,7 @@
 Self-hosted web interface for [rsgain](https://github.com/complexlogic/rsgain). Gainflow measures the loudness of your local music library and manages ReplayGain tags, so compatible players keep a consistent volume. It never re-encodes, moves or renames your files.
 
 > [!WARNING]
-> No authentication. Use it only on a trusted network and never expose it to the internet. Back up your music before writing tags.
+> The sign-in page is basic protection for your local network. Use Gainflow only on a trusted network and never expose it to the internet. Back up your music before writing tags.
 
 > [!WARNING]
 > THIS BUILD IS STILL IN TESTING AND IS NOT FINAL.
@@ -42,6 +42,8 @@ services:
       PUID: 99
       PGID: 100
       TZ: Europe/Rome
+      LOGIN_USER: admin
+      LOGIN_PASSWORD: "" # required, choose your own
     ports:
       - "8472:8472"
     volumes:
@@ -57,6 +59,7 @@ services:
 Adjust these values if needed:
 
 - **Music folder:** change only `source`, with the exact name (capital letters matter). Leave `target: /music` unchanged. The folder must already exist, otherwise the stack does not start.
+- **Sign in:** `LOGIN_USER` and `LOGIN_PASSWORD`. Without a password the web interface stays locked. Keep the quotes and write `$` as `$$`. Without HTTPS the password crosses your network unencrypted, so do not reuse an important one.
 - **Time zone:** `TZ`, used by automations.
 - **User:** `PUID` and `PGID`; `99:100` is the Unraid default. Elsewhere, use your own UID and GID.
 - **Port:** `8472:8472` listens on all interfaces; `127.0.0.1:8472:8472` limits access to this computer.

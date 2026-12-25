@@ -32,7 +32,7 @@ COPY gainflow gainflow
 RUN set -eu; cd gainflow/static; \
     for asset in *.js *.css; do \
         digest=$(sha256sum "$asset"); \
-        sed -i "s|/static/$asset\"|/static/$asset?v=${digest%% *}\"|g" index.html; \
+        sed -i "s|/static/$asset\"|/static/$asset?v=${digest%% *}\"|g" index.html login.html; \
     done
 COPY LICENSE THIRD_PARTY_NOTICES.md requirements.txt ./
 ENV PYTHONDONTWRITEBYTECODE=1
