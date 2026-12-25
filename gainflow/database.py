@@ -42,7 +42,8 @@ def music_changed():
     with engine.connect() as conn:
         stored = conn.scalar(text("SELECT music_source FROM settings WHERE id=1"))
     # Older versions stored the full host path.
-    return bool(source and stored and not stored.endswith(source))
+    same = stored == source or stored and source and stored.startswith("/mnt/") and stored.endswith(source)
+    return bool(source and stored and not same)
 
 
 def read_settings():

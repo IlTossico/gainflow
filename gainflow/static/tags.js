@@ -65,7 +65,7 @@ async function tagAction(operation, paths, source) {
       ["Profile", s.profile + " · " + s.target + " LUFS"],
       ["Gain", s.mode + (remove || source ? "" : " · " + s.clipping + " clipping")],
       ["Files", plan.candidates === plan.count ? plan.count : plan.candidates + " of " + plan.count + " can be changed"]
-    ]) facts.append(element("dt", name), element("dd", value));
+    ]) if (value !== null) facts.append(element("dt", name), element("dd", value));
     const label = remove ? "Remove gain" : operation === "Apply" ? "Apply gain" :
       operation === "Analyze and Apply" ? "Analyze & Apply" : operation;
     if (!await ask({title: label + "?", action: label, danger: remove, check: remove,
@@ -156,6 +156,11 @@ function gainCell(change) {
   return cell;
 }
 
+// Tabulator inserts plain tooltip values as HTML.
+function textTooltip(event, cell) {
+  return cell.getValue() ? element("div", cell.getValue()) : "";
+}
+
 function historyFiles(job, host, rows, hasTags, onChoice) {
   const key = path => job.id + "/" + path;
   const tick = (checked, disabled, label) => {
@@ -189,8 +194,8 @@ function historyFiles(job, host, rows, hasTags, onChoice) {
       const name = element("span", path.slice(cut + 1));
       if (cut > 0) name.append(element("span", " · " + path.slice(0, cut), "text-secondary"));
       return name;
-    }, tooltip: true, widthGrow: 3, minWidth: 180},
-    {title: "Status", field: "status", formatter: "plaintext", tooltip: true, widthGrow: 2, minWidth: 180}
+    }, tooltip: textTooltip, widthGrow: 3, minWidth: 180},
+    {title: "Status", field: "status", formatter: "plaintext", tooltip: textTooltip, widthGrow: 2, minWidth: 180}
   ];
   if (rows.some(row => row.lufs != null)) columns.push({title: "LUFS", field: "lufs", sorter: "number", width: 80});
   if (hasTags) {
@@ -221,9 +226,8 @@ async function showHistoryJob() {
   const job = historyJobs.find(job => job.id === historySelected);
   if (!job) return detail.replaceChildren();
   const s = job.snapshot;
-  // These operations store file paths as their scope; the others store folders.
   const tagsOnly = ["Apply", "Remove", "Restore"].includes(s.operation);
-  const folders = tagsOnly ? [...new Set(s.scope.map(path => path.slice(0, Math.max(path.lastIndexOf("/"), 0))))] : s.scope;
+  const folders = s.scope;
 
   const summary = panel("#" + job.id + " · " + s.operation);
   const meta = element("p", "", "text-secondary");

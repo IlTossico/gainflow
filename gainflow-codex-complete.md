@@ -801,6 +801,31 @@ Owner review follow-up (2026-12-24):
 
 - Library (owner request): while "Apply gain" covers a folder selection, its tracks appear checked. The scope stays the folder; unticking one switches to explicit tracks, unticking all returns the button to Analyze. Logic checked in Node with a fake page; no browser test.
 
+### Code review fixes 1–4: history cleanup and album restore (2026-12-25, not committed)
+
+- Source: full review of `41d2d6e`. Items 1–4 are fixed in `jobs.py` and `mutations.py`; 5–15 and three minor ones remain open (next group: 5–8, names/`._*`/links in scans and container stop).
+- Fixed: cleared history keeps `clipping` (older cleared rows read it as empty); restore requires only tracks the job actually wrote; unwritten members are checked against Gainflow's own latest state; deleted or added tracks no longer prevent a restore.
+- Owner decisions: restore the written files still present when an album changed; an externally altered or uncertain-and-changed member blocks the whole album and is named.
+- Checks: temporary script (owner-approved, removed) in a network-less container on synthetic WAV and FLAC in tmpfs. All four defects reproduced before, ten cases passed after: write error, cancel, altered member, superseded witness, track added/deleted, FLAC, external change, Apply album guard, Delete all history; restores byte-identical. `git diff --check` clean. Not tested: browser UI, MP3/MP2/AIFF. The running container was not rebuilt.
+
+### Code review fixes 5–8: scan names and container stop (2026-12-25, not committed)
+
+- Fixed: Unicode names are scanned (only control characters, undecodable bytes and backslashes are refused); `._*` and non-audio entries are ignored, links included; audio-named links and unusable folder names are still reported and block the album; placeholder rows are dropped from track selections; stale rows leave the database on the next scan.
+- Stop: `--timeout-graceful-shutdown 1` (planned 3; this Docker's default stop wait was about 3 s).
+- Checks: temporary script (removed) on synthetic data in network-less containers; defects 5–8 reproduced first. After the fix all five scan cases passed; stop with an events client took about 1.5 s with exit 0, also during a 300-file write job (`cancelled`, 106 verified, no uncertain). Not tested: browser UI. The running container was not rebuilt. Items 9–15 and three minor ones remain open.
+
+### Code review fixes 9–12, 14, 15 and minor ones (2026-12-25, not committed)
+
+- 9: album membership is listed once per folder set and job, again when a folder entry is added or removed (300 one-track albums in one folder: 90,000 to 300 inspections, 33.7 s to 1.1 s).
+- 10, owner decision: Analyze and Apply opens no file before confirmation. The job lists the files, so folder confirmations show no count (supersedes the count in §4); checked tracks still do. Files added before the job lists them are included.
+- 11: live status omits `scope`; History receives unique folders for Apply, Remove and Restore.
+- 12: History tooltips show plain text. 14: 60 s tolerance, measured once per wake-up.
+- 15, owner decision: other programs' reference loudness and range fields are kept untouched; other unknown gain fields are still refused. They may not match new values after another target is applied.
+- Minor: read-only formats are skipped with the right reason, not counted as errors; music folder change compares the exact path; folders named like `X: Live` accepted.
+- Checks: temporary script (removed), synthetic WAV and FLAC, network-less containers. Eight defects reproduced, all nine cases passed after, including the restore cases of fixes 1–4. `node --check` passed. Not tested: browser UI (confirmation dialog, tooltips), MP3/MP2/AIFF. The running container was not rebuilt.
+- Owner request: "?" popover on the Automations Schedule block: one job at a time, overlapping runs are skipped, choose different times. Visual review is the owner's.
+- Open: 13. The owner chose a username and password; it needs its own plan and changes the no-login rule in §2.
+
 ## 16. Handoff and completion
 
 **Checkpoint procedure** (automatic, no user request):

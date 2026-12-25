@@ -9,6 +9,9 @@ Self-hosted web interface for [rsgain](https://github.com/complexlogic/rsgain). 
 > [!WARNING]
 > No authentication. Use it only on a trusted network and never expose it to the internet. Back up your music before writing tags.
 
+> [!WARNING]
+> THIS BUILD IS STILL IN TESTING AND IS NOT FINAL.
+
 ![Dashboard](docs/images/dashboard.png)
 
 ## Features
@@ -86,7 +89,7 @@ To update, back up the appdata folder, then choose **Update Stack** from the sta
 
 1. In **Library**, select folders or tracks and pick a profile.
 2. **Analyze** measures without writing. Use **Tag preview** to compare values.
-3. **Apply gain** or **Analyze & Apply** writes the tags after confirmation. **Remove gain** deletes them.
+3. **Apply gain** or **Analyze & Apply** writes the tags after confirmation. For folders, **Analyze & Apply** lists and reads the files only after you confirm. **Remove gain** deletes them.
 4. Check **History** for results and restore.
 
 **Automations** repeat scans on a schedule and write tags only if you enable it. **Settings** controls formats and analysis threads.
@@ -102,13 +105,18 @@ To update, back up the appdata folder, then choose **Update Stack** from the sta
 
 ¹ With enough tag padding. A leading ID3 tag is left untouched. ² Existing ID3v2.3/2.4 tag with enough padding.
 
+Reference loudness and range tags written by other programs are left untouched, so they may no longer match the new gain values.
+
+Non-audio files and macOS `._*` files are ignored. Links are never followed; a link named like an audio file prevents album gain for that folder.
+
 Some files or layouts may be skipped for safety. Check the job results.
 
 ## Recovery
 
 - **History** restores previous tag values, newest change first. Deleting history removes this option.
 - Cancelling a job keeps the writes already completed. After an interruption, check the results and rescan.
-- External edits can block a restore. Restore is not a backup.
+- Album tags are restored together. Tracks added or deleted later do not prevent it, but an external edit to one track blocks the whole album; **History** names the file.
+- Restore is not a backup.
 - To switch to another music collection, use **Settings → Replace library**. Earlier jobs can no longer be restored.
 
 ## Possible future features

@@ -1,6 +1,6 @@
 """One-use, server-side confirmation of a fixed selection and profile."""
 import secrets
-from threading import Event, Lock
+from threading import Lock
 from time import monotonic
 from typing import Literal
 
@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from . import catalog, jobs, mutations
-from .tag_fields import WRITABLE
+from .tag_fields import writable
 
 router = APIRouter()
 pending = {}
@@ -64,22 +64,13 @@ def plan(request: Selection):
     elif request.operation == "Analyze and Apply":
         try:
             if request.individual:
-                tracks = paths
+                tracks = catalog.selectable(paths)
                 paths = catalog.track_parents(tracks)
             else:
                 paths = catalog.scope(paths)
         except (OSError, ValueError):
             raise HTTPException(400, "Invalid folder")
-        observed = catalog.inventory(paths, Event(), lambda _: None, {}, recursive=tracks is None)
-        if tracks is not None:
-            if not set(tracks).issubset(observed):
-                raise HTTPException(409, "Selected tracks unavailable")
-            observed = {p: observed[p] for p in tracks}
-        items = [dict(path=p, stamp=[r.get("size"), r.get("mtime_ns")],
-                      tags=r.get("tags"), eligible=r["state"] == "ready", reason=r.get("reason"))
-                 for p, r in observed.items()]
-        if not items:
-            raise HTTPException(409, "No audio files found")
+        items = None  # The job lists the files itself, after confirmation.
     else:
         rows = jobs.results()
         if not set(paths).issubset(r["path"] for r in rows):
@@ -91,18 +82,18 @@ def plan(request: Selection):
             snapshot["track_count"] = len(tracks)
         if request.operation != "Analyze and Apply":
             items = jobs.selected_items(rows, snapshot, paths)
-        else:
-            for item in items:
-                ext = catalog.Path(item["path"]).suffix.lower()
-                if item["eligible"] and (ext not in WRITABLE or ext not in snapshot["formats"]):
-                    item.update(eligible=False, reason="Read-only or disabled format")
     token = secrets.token_urlsafe(32)
     with lock:
         pending.clear()
         pending[token] = dict(tracks=tracks, current=current, snapshot=snapshot, items=items,
                               mount=mount, expires=monotonic() + 180)
-    return dict(token=token, snapshot=snapshot, count=len(items),
-                candidates=sum("skip" not in item and item.get("eligible", True) for item in items))
+    if items is not None:
+        count, candidates = len(items), sum("skip" not in item for item in items)
+    elif tracks is not None:
+        count, candidates = len(tracks), sum(writable(p, snapshot["formats"]) for p in tracks)
+    else:
+        count = candidates = None
+    return dict(token=token, snapshot=snapshot, count=count, candidates=candidates)
 
 
 @router.post("/api/tag-jobs", status_code=202)

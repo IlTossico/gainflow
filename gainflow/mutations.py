@@ -40,6 +40,16 @@ def invalidate_history(library, observed, missing=()):
                          [dict(library=library, path=p) for p in changed])
 
 
+def gone(path):
+    try:
+        with catalog.open_track(path):
+            return False
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError):
+        return False  # The guarded preflight reports it.
+
+
 def restore_items(source, paths, library):
     events = {e["path"]: e for e in history(source)}
     items = {}
@@ -47,6 +57,9 @@ def restore_items(source, paths, library):
         for path in paths:
             event = events.get(path)
             item = items[path] = dict(path=path, changes={}, restores=source)
+            if gone(path):
+                item["skip"] = "File missing"
+                continue
             if (not event or event["library"] != library or event["state"] != "verified"
                     or event["restores"] or event["undone"] or event["blocked"]):
                 item["skip"] = "Not eligible or external change detected"
@@ -63,25 +76,40 @@ def restore_items(source, paths, library):
                         restore=intent["before"], expected=intent["after"],
                         changes=dict.fromkeys(intent["fields"]))
 
+    eligible = {p for p, item in items.items() if "skip" not in item}
     for path in paths:
-        item = items[path]
-        if "skip" in item:
+        if path not in eligible:
             continue
         intent = events[path]["intent"]
-        members = intent["members"]
+        # Deleted files no longer belong to the album; added ones were never written.
+        members = [p for p in intent["members"] if not gone(p)]
         if not members:
             continue
-        required = [p for p in members if events.get(p, {}).get("state") != "unchanged"]
-        if any(p not in items or "skip" in items[p] for p in required):
-            item["skip"] = "Album restore deferred: select all eligible members together"
+        # Only tracks this job wrote, and that still hold its values, must be restored.
+        required = [p for p in members if events.get(p, {}).get("state") == "verified"
+                    and not events[p]["undone"]]
+        blocker = next((p for p in required if p not in eligible), None)
+        if blocker:
+            items[path]["skip"] = f"Album restore deferred: {blocker} cannot be restored or is not selected"
             continue
         for member in members:
-            if member not in items or events[member]["state"] == "unchanged":
-                witness = intent["witnesses"][member]
-                items[member] = dict(path=member, stamp=witness["stamp"], tags=witness["tags"],
-                                     changes={}, skip="Already matches")
+            if member not in required:
+                witness = expected_state(source, member, library) or intent["witnesses"][member]
+                items[member] = dict(path=member, stamp=witness.get("stamp") or stamp(witness),
+                                     tags=witness["tags"], changes={}, restores=source,
+                                     skip="Already matches")
             items[member]["members"] = members
     return list(items.values())
+
+
+def expected_state(source, path, library):
+    """Gainflow's own later writes are not external changes."""
+    with engine.connect() as conn:
+        observed = conn.execute(text("""
+            SELECT observed FROM mutations WHERE library=:library AND path=:path
+            AND state='verified' AND job>=:source ORDER BY job DESC LIMIT 1
+        """), dict(library=library, path=path, source=source)).scalar_one_or_none()
+    return observed and json.loads(observed)
 
 
 def history(job=None, *, include_scans=False):
@@ -202,24 +230,47 @@ def reconcile(library):
         outcome(job, path, "uncertain", detail + "; inspect and rescan", observed)
 
 
-def check_group(group, stop, stack):
-    paths = sorted(i["path"] for i in group)
+def current_albums(paths, stop, known):
+    """List each set of folders once per job, again only if an entry was added or removed."""
     parents = {catalog.relative(PurePosixPath(p).parent) for p in paths}
-    work, _, _ = catalog.plan(parents, stop, lambda _: None, {}, {}, recursive=False)
-    require(any(album and [r["path"] for r in rows] == paths for rows, album in work),
-            "Album membership changed")
+    # The base folder reveals a new disc beside the known ones.
+    watched = sorted(parents | {catalog.relative(catalog.base(p)) for p in paths})
+    times = []
+    for folder in watched:
+        with catalog.directory(folder) as fd:
+            times.append(os.fstat(fd).st_mtime_ns)
+    key = tuple(sorted(parents))
+    if key not in known or known[key][0] != times:
+        work, _, _ = catalog.plan(parents, stop, lambda _: None, {}, {}, recursive=False)
+        require(not stop.is_set(), "Cancelled")
+        known[key] = times, {tuple(r["path"] for r in rows) for rows, album in work if album}
+    return known[key][1]
+
+
+def check_group(group, stop, stack, known):
+    paths = sorted(i["path"] for i in group)
+    restoring = any(i.get("restores") for i in group)
+    # A restore only puts back what was written, so a changed album does not prevent it.
+    if not restoring:
+        require(tuple(paths) in current_albums(paths, stop, known), "Album membership changed")
     handles = {}
     for item in group:
         require(not stop.is_set(), "Cancelled")
-        f, current = stack.enter_context(locked(item))
-        handles[item["path"]] = (f, current)
-        before = prepare(f, item["path"], item["changes"], item.get("restore"))[0]
-        require(before == item.get("expected", before), "External tag change")
+        try:
+            f, current = stack.enter_context(locked(item))
+            handles[item["path"]] = (f, current)
+            before = prepare(f, item["path"], item["changes"], item.get("restore"))[0]
+            require(before == item.get("expected", before), "External tag change")
+        except Exception as exc:
+            if not restoring:
+                raise
+            raise Unsafe(f"{item['path']}: {describe(exc)}") from exc
     return handles
 
 
 def preflight(items, stop):
     groups = {}
+    known = {}
     for item in items:
         groups.setdefault(tuple(item.get("members", [item["path"]])), []).append(item)
     for members, group in groups.items():
@@ -228,10 +279,12 @@ def preflight(items, stop):
         if "members" not in group[0]:
             yield from group
             continue
+        read_only = any(i.get("skip") == "Read-only format" for i in group)
         with ExitStack() as stack:
             try:
                 require(set(members) == {i["path"] for i in group}, "Select the entire album")
-                handles = check_group(group, stop, stack)
+                require(not read_only, "it contains a read-only format")
+                handles = check_group(group, stop, stack, known)
             except Exception as exc:
                 stack.close()
                 note = "Album deferred: " + describe(exc)
@@ -239,8 +292,12 @@ def preflight(items, stop):
                     item.pop("members", None)
                     item["note"] = note
                     item["changes"] = {k: v for k, v in item["changes"].items() if k in TRACK}
-                    if not item["changes"] or item.get("restores"):
+                    if item.get("restores"):
                         item.update(skip=note, failure="error")
+                    elif "skip" not in item and not item["changes"]:
+                        item["skip"] = note
+                        if not read_only:
+                            item["failure"] = "error"
                 yield from group
                 continue
             witnesses = {i["path"]: dict(stamp=i["stamp"], tags=i["tags"]) for i in group}

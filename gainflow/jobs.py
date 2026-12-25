@@ -13,7 +13,7 @@ from . import catalog, profiles, mutations
 from .analysis import Cancelled, analyze
 from .database import engine, read_settings
 from .preview import preview, remember_targets
-from .tag_fields import WRITABLE
+from .tag_fields import WRITABLE, writable
 
 guard = Lock()
 worker = None
@@ -25,16 +25,19 @@ class Busy(Exception):
 
 
 def status(job=None):
+    # Polled and streamed: leave out the scope, which can list every file.
     with engine.connect() as conn:
         if job is not None:
-            row = conn.execute(text("SELECT * FROM jobs WHERE id=:job AND progress!='{}'"),
-                               {"job": job}).first()
+            row = conn.execute(text("""
+                SELECT id, library, json_remove(snapshot, '$.scope') AS snapshot, progress
+                FROM jobs WHERE id=:job AND progress!='{}'
+            """), {"job": job}).first()
             if not row:
                 return None
             return dict(id=row.id, library=row.library, snapshot=json.loads(row.snapshot),
                         **json.loads(row.progress))
         row = conn.execute(text("""
-            SELECT a.library, a.generation, j.id, j.snapshot, j.progress
+            SELECT a.library, a.generation, j.id, json_remove(j.snapshot, '$.scope') AS snapshot, j.progress
             FROM active_library a LEFT JOIN jobs j ON j.library=a.library AND j.progress!='{}'
             ORDER BY j.id DESC LIMIT 1
         """)).one()
@@ -80,7 +83,7 @@ def results(snapshot=None):
             item["profile"] = saved["profile"]
             item["target"] = saved["target"]
             item["mode"] = saved["mode"]
-            item["clipping"] = saved["clipping"]
+            item["clipping"] = saved.get("clipping")  # Absent after older history cleanups.
         data.append(item)
     return data
 
@@ -117,7 +120,7 @@ def clear_history(last_job, last_event):
                 'engine',json_extract(snapshot,'$.engine'), 'build',json_extract(snapshot,'$.build'),
                 'peak',json_extract(snapshot,'$.peak'), 'ceiling',json_extract(snapshot,'$.ceiling'),
                 'profile',json_extract(snapshot,'$.profile'), 'target',json_extract(snapshot,'$.target'),
-                'mode',json_extract(snapshot,'$.mode'))
+                'mode',json_extract(snapshot,'$.mode'), 'clipping',json_extract(snapshot,'$.clipping'))
         """))
         prune_cache(conn)
         conn.execute(text("UPDATE active_library SET generation=generation+1"))
@@ -220,7 +223,7 @@ def start(paths, full=False, library=None, profile_id=None, plan=None, *, automa
                     raise Busy
         else:
             if tracks is not None:
-                tracks = sorted(set(tracks))
+                tracks = sorted(set(catalog.selectable(tracks)))
                 snapshot = options(profile_id, catalog.track_parents(tracks), full)
                 snapshot["track_count"] = len(tracks)
             else:
@@ -376,7 +379,7 @@ def write_phase(job, plan, progress, missing=None, previous=None):
             raise Cancelled
         warnings = progress["error"] or progress["skipped"] or progress["deferred"]
         progress.update(state="partial" if warnings else "completed", removed=len(removed),
-                        activity="Tag operation finished", ended=time())
+                        activity="Tag operation finished" if items else "No audio files found", ended=time())
         save(job, progress, removed=removed)
 
 
@@ -425,13 +428,14 @@ def run(job, snapshot, progress, plan=None, tracks=None):
         groups, observed, missing = catalog.plan(
             paths, stop, lambda p: activity("Inspecting /" + p), previous, cache,
             recursive=tracks is None, tracks=tracks)
-        if "automation" in snapshot and snapshot["operation"] == "Analyze and Apply":
-            # The scheduled scope is authorized. Freeze only selected inputs
-            # before analysis, excluding any extra album members.
+        if snapshot["operation"] == "Analyze and Apply":
+            # The confirmed or scheduled scope is authorized. Freeze only selected
+            # inputs before analysis, excluding any extra album members.
             plan = dict(snapshot=snapshot, mount=mount, items=[
                 dict(path=p, stamp=[r.get("size"), r.get("mtime_ns")], tags=r.get("tags"),
-                     eligible=r["state"] == "ready" and catalog.Path(p).suffix.lower() in WRITABLE
-                     and catalog.Path(p).suffix.lower() in snapshot["formats"], reason=r.get("reason"))
+                     eligible=r["state"] == "ready" and writable(p, snapshot["formats"]),
+                     reason=r.get("reason") or (None if writable(p, snapshot["formats"])
+                                                else "Read-only or disabled format"))
                 for p, r in observed.items() if r["selected"]
             ])
         if stop.is_set():

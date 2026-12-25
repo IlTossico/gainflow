@@ -2,6 +2,7 @@
 import os
 import re
 import stat
+import unicodedata
 from contextlib import contextmanager
 from pathlib import PurePosixPath as Path
 
@@ -28,7 +29,7 @@ FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
 
 
 def validate(path):
-    if path and (re.match(r"^[A-Za-z]:", path) or any(p in ("", ".", "..") for p in path.split("/"))
+    if path and (any(p in ("", ".", "..") for p in path.split("/"))
                  or "\\" in path or re.search(r"[\x00-\x1f]", path)):
         raise ValueError("Invalid relative path")
     path.encode("utf8")
@@ -68,11 +69,34 @@ def fingerprint(f):
     return st.st_size, st.st_mtime_ns, st.st_dev, st.st_ino
 
 
+def safe(name):
+    """Any Unicode name is fine; control characters, undecodable bytes and backslashes are not."""
+    return "\\" not in name and not any(unicodedata.category(c) in ("Cc", "Cs") for c in name)
+
+
+def ignored(path):
+    """Non-audio entries, including the "._" metadata files macOS leaves on network shares."""
+    p = Path(path)
+    return p.name.startswith("._") or p.suffix.lower() not in READERS.keys() | OTHER
+
+
+def selectable(tracks):
+    """Drop the placeholder rows a track selection can contain."""
+    result = []
+    for path in tracks:
+        try:
+            validate(path)
+        except ValueError:
+            continue
+        if not ignored(path):
+            result.append(path)
+    return result
+
+
 def folders(path):
     with directory(path) as fd, os.scandir(fd) as entries:
         return sorted(str(Path(path) / e.name) for e in entries
-                      if e.is_dir(follow_symlinks=False) and e.name.isprintable()
-                      and "\\" not in e.name)
+                      if e.is_dir(follow_symlinks=False) and safe(e.name))
 
 
 def scope(paths):
@@ -255,13 +279,16 @@ def inventory(paths, stop, progress, cache, *, recursive=True):
                     if stop.is_set():
                         break
                     path = str(Path(folder) / e.name)
-                    if e.is_symlink() or not path.isprintable() or "\\" in path:
+                    folder_entry = e.is_dir(follow_symlinks=False)
+                    if not folder_entry and ignored(path):
+                        continue
+                    if e.is_symlink() or not safe(path):
                         path = path.encode("utf8", "backslashreplace").decode()
                         rows[path] = dict(path=path, state="skipped", reason="Unsafe name or link")
-                    elif e.is_dir(follow_symlinks=False):
+                    elif folder_entry:
                         if recursive:
                             pending.append(path)
-                    elif Path(path).suffix.lower() in READERS.keys() | OTHER:
+                    else:
                         rows[path] = inspect(path, cache.get(path))
         except (ValueError, OSError):
             rows[folder] = dict(path=folder, state="error", reason="Incomplete folder listing")
@@ -446,6 +473,11 @@ def confirmed_missing(paths, missing, mount, previous):
             pass
     absent = set()
     for path in missing:
+        reason = previous[path].get("reason")
+        # The listing no longer reports these, even where the entry is still on disk.
+        if reason != "Incomplete folder listing" and (reason == "Unsafe name or link" or ignored(path)):
+            absent.add(path)
+            continue
         try:
             with directory(relative(Path(path).parent)) as fd:
                 st = os.stat(Path(path).name, dir_fd=fd, follow_symlinks=False)

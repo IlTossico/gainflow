@@ -41,4 +41,4 @@ RUN pip check && rsgain --version && rsgain custom -h && python -c "import sqlit
 EXPOSE 8472
 # Started as root: give /config to PUID:PGID (not recursively), then drop to it.
 ENTRYPOINT ["sh", "-c", "if [ $(id -u) = 0 ]; then u=${PUID:-99} g=${PGID:-100}; chown $u:$g /config || exit 1; exec setpriv --reuid=$u --regid=$g --clear-groups \"$@\"; fi; exec \"$@\"", "--"]
-CMD ["uvicorn", "gainflow.main:app", "--host", "0.0.0.0", "--port", "8472", "--workers", "1"]
+CMD ["uvicorn", "gainflow.main:app", "--host", "0.0.0.0", "--port", "8472", "--workers", "1", "--timeout-graceful-shutdown", "1"]

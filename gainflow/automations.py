@@ -116,7 +116,8 @@ def dispatch():
             schedule = schedules[key]
             upcoming[key] = next_run(schedule, now)
             try:
-                if datetime.now(UTC) - at > timedelta(seconds=1):
+                # Measured once: starting an earlier automation must not delay this one.
+                if now - at > timedelta(seconds=60):
                     message = "Skipped — missed execution"
                 elif jobs.status()["library"] != schedule.library:
                     message = "Skipped — library replaced"

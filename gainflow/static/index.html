@@ -216,7 +216,12 @@
             <div id="schedule-scope" class="text-secondary text-break" role="status"></div>
           </div>
           <div class="panel">
-            <div class="block-title"><h2>Schedule</h2></div>
+            <div class="block-title"><h2>Schedule</h2>
+              <details class="hint"><summary aria-label="About overlapping automations"></summary><div>
+                <h3>One job at a time</h3><p>Gainflow cannot run two jobs together. If another job is running at the scheduled time, this automation is skipped until its next date. It does not wait in a queue.</p>
+                <h3>Choose different times</h3><p>Leave enough time for the previous automation to finish.</p>
+              </div></details>
+            </div>
             <div class="schedule-fields">
               <label>Profile<select id="schedule-profile" class="form-select" required></select></label>
               <label>Repeat<select id="frequency" class="form-select">

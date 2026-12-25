@@ -10,6 +10,8 @@ from mutagen.id3._util import BitPaddedInt
 
 from . import catalog
 
+# Written by other programs, never by Gainflow: kept untouched like any other tag.
+INFORMATIVE = {"replaygain_reference_loudness", "replaygain_track_range", "replaygain_album_range"}
 FIELDS = {f"replaygain_{scope}_{value}" for scope in ("track", "album") for value in ("gain", "peak")}
 LIMIT = 32 * 1024 * 1024
 WRITABLE = {".flac", ".mp2", ".mp3", ".wav", ".aiff"}
@@ -24,6 +26,11 @@ def require(condition, reason):
         raise Unsafe(reason)
 
 
+def writable(path, formats):
+    ext = PurePosixPath(path).suffix.lower()
+    return ext in WRITABLE and ext in formats
+
+
 def read(f, count):
     require(0 <= count <= LIMIT, "Metadata too large")
     data = f.read(count)
@@ -35,6 +42,8 @@ def field(name):
     key = name.casefold()
     if key in FIELDS:
         return key
+    if key in INFORMATIVE:
+        return None
     require(not key.startswith(("replaygain", "r128_", "rg_radio", "rg_audiophile")),
             "Other gain fields need manual review")
 

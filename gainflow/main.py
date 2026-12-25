@@ -182,6 +182,10 @@ def history():
     for entry in entries:
         entry["local_start"] = datetime.fromtimestamp(
             entry["started"], automations.zone or UTC).isoformat(timespec="seconds")
+        # These operations store file paths as their scope; the others store folders.
+        snapshot = entry["snapshot"]
+        if snapshot["operation"] in ("Apply", "Remove", "Restore"):
+            snapshot["scope"] = list(dict.fromkeys(p.rpartition("/")[0] for p in snapshot["scope"]))
     return {"jobs": entries, "events": automations.events()}
 
 
