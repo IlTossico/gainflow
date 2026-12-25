@@ -853,6 +853,26 @@ Owner review follow-up (2026-12-24):
 - `eta` follows the bytes still to measure (reused files count as zero) and appears after 10 seconds, once one album has been measured. Library and History show it beside the percentage. No estimate while listing folders or writing tags. It is approximate and changes only when an album ends.
 - Checks: temporary script (owner-approved, removed), 16 synthetic WAV albums of uneven length, network-less containers. 4 threads: 2.1 s before, 1.0 s after; LUFS, gain and peaks identical before and after and with 1 thread. Cancel, resume, full reuse and one corrupt file behaved as expected. Time wording checked in Node. Not tested: browser UI, real library speed, FLAC or MP3 in this run.
 
+### Code review fixes: scan coverage and time left (2026-12-26, not committed)
+
+- Apply gain is not offered for a folder that contains, or was only scanned from above, a subfolder that could not be listed (`scannedWhole` in `library.js`). Other folders of the same scan stay ready. A folder that stays unreadable keeps the button on Analyze for its parents.
+- `eta` counts a group as zero work only if its saved results answer the profile (`catalog.reusable`, shared with `reuse`): a new target or an album that must be measured again now counts.
+- Migration 0010 marks all earlier scans as no longer proving coverage, because older versions did not record a cleared analysis. After the update, each folder needs one new Analyze; saved results are reused.
+- Checks: disposable network-less container, two synthetic WAV files: 0009 to 0010 upgrade, reuse on the next scan, unreadable folder then fixed, restart. `scannedWhole` checked in Node on seven cases. Not tested: time left during a long scan, browser UI. The running container was not rebuilt.
+
+### Issue #2: functional and safety validation (2026-12-26)
+
+Temporary script requested by the owner (removed), working tree code through the real HTTP API, disposable network-less container, copies of the synthetic fixtures. After each tag operation the hashes of all files were compared. 79 checks pass; two first failed because of errors in the script and passed once it was corrected.
+
+- **Tags:** FLAC, and MP3, MP2, WAV and AIFF with ID3v2.3 and v2.4 (9 files). Apply, Remove and both restores: exact values, audio, artwork and other tags unchanged, original bytes back at the end. OGG, M4A (AAC, ALAC), WMA and WavPack are measured and never written. Opus, also inside MP4, is excluded.
+- **Tracks and albums:** track and two-disc album loudness within 0.05 LU of the calculated value; single track, whole album, partial restore, added disc, unsupported sibling.
+- **Automations:** real scheduled run with writing, simultaneous, disabled, late (server suspended), restart, missing folder; daylight saving, weekly and monthly dates.
+- **Cancel and recovery:** cancel during analysis and during writing, process killed during a write, graceful stop. The interrupted file is reported as uncertain, its audio is intact, and a rescan and Apply recover it.
+- **External changes, confirmations and scope:** edits after review and after Apply, same-size edit, deleted file; expired, reused and unconfirmed tokens, changed profile, path traversal, symlinks, no session.
+- **Time left:** with a new target on unchanged files the estimate was within 3 s on a 15 s scan (measurement artificially slowed).
+- **Frontend:** `node --check`, assets and element ids only.
+- **Limits:** no browser test; a kill was simulated, not a power loss; no real network share or library (issue #3). Files without enough tag padding, or WAV and AIFF without an ID3 chunk, are refused by design and were not tested in this run.
+
 ## 16. Handoff and completion
 
 **Checkpoint procedure** (automatic, no user request):

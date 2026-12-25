@@ -89,7 +89,10 @@ def results(snapshot=None):
 
 
 def scanned_folders():
-    """Folders fully listed by a finished scan since the analysis was last cleared."""
+    """Folders covered by a finished scan since the analysis was last cleared.
+
+    Subfolders that could not be listed keep their own catalog row.
+    """
     with engine.connect() as conn:
         return list(conn.scalars(text("""
             SELECT DISTINCT folder.value
@@ -471,9 +474,9 @@ def run(job, snapshot, progress, plan=None, tracks=None):
         progress["new"] = 0
         progress["total"] = sum(len(group) for group, _ in groups)
         # The remaining time follows the bytes to measure: reused files take no time.
-        weights = {id(group): 0 if group[0]["state"] != "ready" or all(
-            catalog.unchanged(r, cache.get(r["path"])) for r in group)
-            else sum(r.get("size") or 0 for r in group) for group, _ in groups}
+        weights = {id(group): 0 if group[0]["state"] != "ready"
+                   or catalog.reusable(group, album, cache, snapshot)
+                   else sum(r.get("size") or 0 for r in group) for group, album in groups}
         heavy, measured = sum(weights.values()), 0
         began = time()
         last_update = 0

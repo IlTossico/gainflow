@@ -190,15 +190,22 @@ function initiator(job) {
   return {"Analyze and Apply": "combined", Remove: "remove", Apply: "analyze", Restore: "analyze"}[operation];
 }
 
+// Folders must have been scanned whole: the catalog does not know unscanned files.
+function scannedWhole(folders) {
+  const contains = (folder, path) => !folder || path === folder || path.startsWith(folder + "/");
+  const unlisted = rows.filter(row => row.reason === "Incomplete folder listing").map(row => row.path);
+  return folders.every(folder => !unlisted.some(path => contains(folder, path)) &&
+    scannedFolders.some(scan => contains(scan, folder) &&
+      !unlisted.some(path => contains(scan, path) && contains(path, folder))));
+}
+
 // Paths ready to write without measuring again: every catalogued track in scope
 // has a valid result for these profile settings and at least one tag differs.
-// Folders must have been scanned whole: the catalog does not know unscanned files.
 function readyPaths() {
   const p = selectedProfile();
   const folders = selected();
   if (!p || checksCleared || libraryDirty || latest.state === "running" || !(checkedTracks.size || folders.length)) return [];
-  if (!checkedTracks.size && !folders.every(folder =>
-    scannedFolders.some(scan => !scan || folder === scan || folder.startsWith(scan + "/")))) return [];
+  if (!checkedTracks.size && !scannedWhole(folders)) return [];
   const mode = ["track", "album"].filter(key => p[key]).join(" + ");
   const paths = [];
   let changes = false;

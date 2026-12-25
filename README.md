@@ -9,8 +9,6 @@ Self-hosted web interface for [rsgain](https://github.com/complexlogic/rsgain). 
 > [!WARNING]
 > The sign-in page is basic protection for your local network. Use Gainflow only on a trusted network and never expose it to the internet. Back up your music before writing tags.
 
-> [!WARNING]
-> THIS BUILD IS STILL IN TESTING AND IS NOT FINAL.
 
 ![Dashboard](docs/images/dashboard.png)
 
@@ -74,7 +72,7 @@ Adjust these values if needed:
 
 1. From **Apps**, install **Compose Manager Plus**.
 2. Open **Docker → Compose** and click **Add New Stack** at the bottom.
-3. Name the stack `gainflow`. Under **Compose Source**, keep **Project folder** (the default), not **Git repository**. Leave the other settings unchanged and create the stack.
+3. Name the stack `Gainflow`. Under **Compose Source**, keep **Project folder** (the default). Leave the other settings unchanged and create the stack.
 4. In the editor, open the **Compose** tab. If the editor is not open, click the stack icon and choose **Edit Files**.
 5. Replace its content with the file above, adjust the values and save (**Ctrl+S**). The `.env` and **Labels** tabs need no changes.
 6. Close the editor, click the stack icon and choose **Compose Up**. Wait for the download to finish.

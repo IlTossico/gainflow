@@ -533,7 +533,8 @@ def for_profile(groups, profile):
             yield [row], False
 
 
-def reuse(group, album, cache, profile):
+def reusable(group, album, cache, profile):
+    """Saved results answer this profile, without checking the files again."""
     members = [r["path"] for r in group]
     for row in group:
         old = cache.get(row["path"])
@@ -546,6 +547,14 @@ def reuse(group, album, cache, profile):
             return False
         if album and not project(old["album_measurement"], profile)["exact"]:
             return False
+    return True
+
+
+def reuse(group, album, cache, profile):
+    if not reusable(group, album, cache, profile):
+        return False
+    members = [r["path"] for r in group]
+    for row in group:
         try:
             with open_track(row["path"]) as current:
                 if fingerprint(current) != row["identity"]:
