@@ -763,7 +763,8 @@ Owner review follow-up (2026-12-24):
 - [x] Licenses: installed Python pins (21 plus pip), Python, rsgain and linked Debian versions match THIRD_PARTY_NOTICES; `pip check` passed; added the six new Lucide icons. The logo is project artwork.
 - [x] Version 0.1.0 in the sidebar; CHANGELOG updated with the redesign.
 - [x] Owner request: README rewritten as a short overview with two screenshots (`docs/images`, synthetic data, browser bar cropped) and a ready `.env.example` for `compose.yaml` (validated with `docker compose config`). This replaces the longer content required by §8; the unreleased note was dropped from the README.
-- [ ] Release after owner approval: replace "unreleased" in CHANGELOG with the release date, commit, push, tag `v0.1.0`, create a source-only GitHub release.
+- [x] 2026-12-26, owner request: CHANGELOG dated 2026-12-26 and rewritten by area with all v0.1.0 functions, checked against the UI and code. README: size and modification date limit of change detection added (§11 rule 14).
+- [ ] Release after owner approval: new screenshots (owner), commit, push, tag `v0.1.0`, create the GitHub release. The tag also publishes the `0.1.0` image and its sources.
 - Distributing binaries or images requires the corresponding-source review in THIRD_PARTY_NOTICES first.
 - Open at this checkpoint: issues #2 (functional and safety validation) and #3 (Unraid deployment and real-world validation). Items under "Not verified" above remain unverified.
 
@@ -880,6 +881,11 @@ Temporary script requested by the owner (removed), working tree code through the
 - Finding, open: an MP3 with extra data after the audio (an APEv2 tag without ID3v1, Lyrics3, plain text) is rejected with "Audio decode failed" by the strict check in `rsgain-read.patch`, although its audio is intact. Reproduced on synthetic files. Not yet confirmed as the cause of the owner's 16 errors.
 - History, Settings used: the library ID is removed and several folders open in a menu (owner request).
 - Checks: `node --check`; synthetic scan with a valid file, trailing APE and Lyrics3 tags, damaged MP3 and cut FLAC. No browser test.
+
+### Library: stable table position (2026-12-26, not committed, owner visual review pending)
+
+- Owner request: checking or clearing tracks moved the table, because "Tag preview" and the "tracks selected" row appeared and disappeared. Both now keep their space while hidden (`app.css` only). No browser test.
+- Owner request: "Reset columns" beside "Clear filter" restores the original visible columns and automatic widths and forgets the saved ones; sorting, filters and checked tracks are unchanged. Disabled when nothing differs. No browser test.
 
 ## 16. Handoff and completion
 

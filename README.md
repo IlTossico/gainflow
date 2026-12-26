@@ -110,6 +110,8 @@ Reference loudness and range tags written by other programs are left untouched, 
 
 Non-audio files and macOS `._*` files are ignored. Links are never followed; a link named like an audio file prevents album gain for that folder.
 
+Changes are detected by file size and modification date. A file edited without changing either is not noticed; use **Full scan** to measure it again.
+
 Some files or layouts may be skipped for safety. Check the job results.
 
 ## Recovery

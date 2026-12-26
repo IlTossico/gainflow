@@ -332,8 +332,9 @@ main:has(#library:not([hidden])) { height: 100dvh; display: flex; flex-direction
 .track-tools { gap: 8px; }
 #filter { width: clamp(115px, 15vw, 265px); margin-left: auto; }
 #status-filter { width: 200px; }
-#library #clear-filter { --icon: url(eraser.svg); min-height: 31px; padding: 6px 9px; border: 1px solid currentColor; border-radius: var(--tblr-border-radius); }
-#library #clear-filter:disabled { border-color: var(--tblr-border-color); }
+#library :is(#clear-filter, #reset-columns) { --icon: url(eraser.svg); min-height: 31px; padding: 6px 9px; border: 1px solid currentColor; border-radius: var(--tblr-border-radius); }
+#library #reset-columns { --icon: url(rotate-ccw.svg); }
+#library :is(#clear-filter, #reset-columns):disabled { border-color: var(--tblr-border-color); }
 #columns { --icon: url(columns-3.svg); }
 #library #columns summary { color: var(--secondary); border-color: var(--tblr-border-color); }
 #library details { position: relative; }
@@ -363,6 +364,10 @@ main:has(#library:not([hidden])) { height: 100dvh; display: flex; flex-direction
 #columns .temporarily-hidden::after { content: " (hidden)"; }
 #columns label { display: block; padding: 3px; cursor: pointer; }
 #selection { padding-block: 5px; background: var(--highlight); }
+/* Keep the space of these rows while hidden, so the table does not move. */
+#preview-info[hidden], #selection[hidden] { visibility: hidden; }
+#preview-info[hidden] { display: block !important; }
+#selection[hidden] { display: flex !important; }
 .track-footer { border-top: var(--line); }
 #library #export { --icon: url(download.svg); color: var(--secondary); }
 :is(#results, #history-table) { flex: 1; min-height: 105px; width: 100%; font: 13px Inter,sans-serif; border: 0; }

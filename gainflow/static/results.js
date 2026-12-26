@@ -298,6 +298,8 @@ function columnSpace() {
 }
 
 function fitTrackColumns(force = false) {
+  byId("reset-columns").disabled = !Object.keys(manual).length &&
+    wanted.size === defaultFields.length && defaultFields.every(key => wanted.has(key));
   const available = columnSpace();
   if (available <= 0 || (!force && available === lastWidth)) return;
   lastWidth = available;
@@ -374,6 +376,18 @@ function rememberWidth(column) {
   const key = column.getField();
   manual[key] = column.getWidth();
   try { localStorage.setItem("gainflow.columnWidths", JSON.stringify(manual)); } catch {}
+  fitTrackColumns(true);
+}
+
+function resetColumns() {
+  wanted.clear();
+  for (const key of defaultFields) wanted.add(key);
+  for (const key of Object.keys(manual)) delete manual[key];
+  for (const [key, box] of choices) box.checked = wanted.has(key);
+  try {
+    localStorage.removeItem("gainflow.columns");
+    localStorage.removeItem("gainflow.columnWidths");
+  } catch {}
   fitTrackColumns(true);
 }
 
@@ -479,6 +493,7 @@ function initResults() {
     byId("filter").value = byId("status-filter").value = "";
     filterResults();
   };
+  byId("reset-columns").onclick = resetColumns;
   byId("export").onclick = () => {
     const blob = new Blob(["\uFEFF", csvContent(activeResults())], {type: "text/csv;charset=utf-8"});
     const link = document.createElement("a");
