@@ -16,15 +16,26 @@ const fields = [
 let resultTable;
 let tableReady = false;
 
+// Saved results keep the internal wording.
+const albumReasons = {
+  "Incomplete or ambiguous album membership": "tracks are missing or the album tags do not match",
+  "Album analysis failed": "a track of this album could not be analyzed",
+  "No finite album gain": "the album is silent",
+  "Album member disabled by profile": "the profile leaves out a format of this album"
+};
+const albumSkipped = reason => "Album gain skipped" + (reason ? ": " + (albumReasons[reason] ?? reason) : "");
+const plainReason = text => text?.replace("Album deferred:", "Album gain skipped:")
+  .replace("Album removal deferred:", "Album tags kept:").replace("Album restore deferred:", "Restore skipped:");
+
 function detailRow(row) {
   const p = row.preview;
   const track = p?.track ?? row.measurement;
   const album = p?.album ?? row.album_measurement;
   const showTrack = p ? p.selected && p.track && previewProfile.track : row.mode !== "album";
   const showAlbum = p ? p.album : row.mode !== "track";
-  const status = [row.reused ? "Reused" : row.state, row.reason, row.deferred && "Deferred: " + row.deferred,
+  const status = [row.reused ? "Reused" : row.state, row.reason, row.deferred && albumSkipped(row.deferred),
     row.assessment?.excluded && "Excluded in saved scan",
-    row.assessment?.album_deferred && !row.deferred && "Album tags deferred in saved scan",
+    row.assessment?.album_deferred && !row.deferred && albumSkipped(),
     row.stale && "Stale track", row.album_stale && "Stale album",
     row.applied_job && "Verified application #" + row.applied_job,
     row.measured_job && "Measured in #" + row.measured_job,
@@ -39,7 +50,7 @@ function detailRow(row) {
   };
   return {
     label: trackState(row), path: row.path, artist: row.artist, title: row.title, album: row.album, status,
-    missing: !!row.missing_tags,
+    missing: !!row.missing_tags, albumSkipped: !!row.assessment?.album_deferred,
     risk: !!row.measurement && !row.stale &&
       !!("risk" in (row.assessment || {}) ? row.assessment.risk : row.measurement.limited),
     lufs: track?.lufs, peak: track?.peak, gain: showTrack ? track?.gain : null,
@@ -115,7 +126,7 @@ function filterResults(reset = true) {
   countCatalogScope();
   const query = byId("filter").value.trim().toLowerCase();
   const status = byId("status-filter").value;
-  const matchesStatus = row => !status || (status === "missing" || status === "risk" ? row[status] : status === "All skipped" ?
+  const matchesStatus = row => !status || (["missing", "risk", "albumSkipped"].includes(status) ? row[status] : status === "All skipped" ?
     row.label === "Skipped" || row.label === "Unsupported" : row.label === status);
   resultTable.setFilter(row => inFolders(row.path) && matchesStatus(row) &&
     (!query || row.label.toLowerCase().includes(query) || matchesFilter(row, query)));
@@ -415,6 +426,7 @@ function initResults() {
   byId("status-filter").add(new Option("Skipped + unsupported", "All skipped"));
   byId("status-filter").add(new Option("Missing tags", "missing"));
   byId("status-filter").add(new Option("Clipping risk", "risk"));
+  byId("status-filter").add(new Option("Album gain skipped", "albumSkipped"));
   resultTable = new Tabulator("#results", {
     index: "path", height: "100%", renderVertical: "virtual", columns,
     rowFormatter: trackDetails, placeholder: "No matching results", layout: "fitData", resizableColumnGuide: true

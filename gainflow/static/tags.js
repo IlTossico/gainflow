@@ -134,10 +134,10 @@ function historyRows(job, analysis, tags) {
     const track = gain("track");
     const album = gain("album");
     const status = event ? [event.undone ? "Restored by #" + event.undone : event.state,
-      event.state !== "verified" && event.detail, event.blocked && "Rollback blocked",
+      event.state !== "verified" && plainReason(event.detail), event.blocked && "Rollback blocked",
       outstanding && event.newer && "Restore newer first"] :
-      [scan.reused ? "Reused" : scan.state, scan.reason, scan.deferred, scan.excluded && "Excluded",
-       scan.album_deferred && "Album tags deferred"];
+      [scan.reused ? "Reused" : scan.state, scan.reason, scan.deferred && albumSkipped(scan.deferred), scan.excluded && "Excluded",
+       scan.album_deferred && !scan.deferred && albumSkipped()];
     return {path, name: path.split("/").pop().toLowerCase(), lufs: scan?.lufs,
       eligible: !!(job.active && outstanding && !event.blocked && !event.newer),
       error: ["error", "uncertain"].includes(event?.state ?? scan.state),
@@ -231,6 +231,14 @@ function historyFiles(job, host, rows, hasTags, onChoice) {
   syncAll();
 }
 
+// Several folders open in a menu, so the panel keeps its height.
+function folderMenu(names) {
+  if (names.length < 2) return names[0];
+  const menu = element("details", "", "folder-menu");
+  menu.append(element("summary", names.length + " folders"), element("div", names.join("\n")));
+  return menu;
+}
+
 async function showHistoryJob() {
   const detail = byId("history-detail");
   historyTable?.destroy();
@@ -248,9 +256,9 @@ async function showHistoryJob() {
   counts.append(...metrics([
     ["processed", "Processed"], ["new", "New"], ["measured", "Measured"], ["reused", "Reused"],
     ["risk", "Tracks at risk"], ["album_risk", "Albums at risk"], ["limited", "Limited"],
-    ["excluded", "Excluded"], ["analysis_skipped", "Analysis skips"], ["analysis_deferred", "Analysis deferrals"],
+    ["excluded", "Excluded"], ["analysis_skipped", "Analysis skips"], ["analysis_deferred", "Album gain skipped in analysis"],
     ["verified", "Verified"], ["unchanged", "Unchanged"], ["skipped", "Skipped"],
-    ["deferred", "Deferred"], ["removed", "Catalog removals"], ["error", "Errors"]
+    ["deferred", "Album gain skipped"], ["removed", "Catalog removals"], ["error", "Errors"]
   ].filter(([key]) => job[key] || key === "processed").map(([key, label]) =>
     [label, job[key] + (key === "processed" && job.total != null ? "/" + job.total : "")])));
   summary.append(meta, counts, element("div", job.error && tagsOnly ? job.error + (job.error === 1 ? " file was" : " files were") +
@@ -262,10 +270,15 @@ async function showHistoryJob() {
     ["Profile", s.profile], ["Target", s.target + " LUFS"], ["Mode", s.mode], ["Clipping", s.clipping],
     ["Formats", s.formats?.join(" ")], ["Engine", s.engine], ["Threads", s.workers],
     ["Full scan", s.full && "Yes"], ["Selected tracks", s.track_count],
-    [folders.length === 1 ? "Folder" : "Folders", folders.map(p => p ? "/" + p : tagsOnly ? "/" : "Entire library").join("\n")],
+    [folders.length === 1 ? "Folder" : "Folders", folderMenu(folders.map(p => p ? "/" + p : tagsOnly ? "/" : "Entire library"))],
     ["Automation", s.automation && s.operation !== "Restore" && "#" + s.automation],
-    ["Restores job", s.source && "#" + s.source], ["Library", job.library]
-  ]) if (value) rows.append(element("dt", name), element("dd", value));
+    ["Restores job", s.source && "#" + s.source]
+  ]) {
+    if (!value) continue;
+    const cell = element("dd");
+    cell.append(value);
+    rows.append(element("dt", name), cell);
+  }
   settingsUsed.append(rows);
 
   const filesPanel = panel("Files");

@@ -532,6 +532,13 @@ label.option { margin: 0; }
 .history-settings { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 20px; margin: 0; }
 .history-settings dt { color: var(--secondary); font-weight: 400; }
 .history-settings dd { margin: 0; white-space: pre-line; }
+.folder-menu { position: relative; }
+.folder-menu summary { width: max-content; cursor: pointer; color: var(--accent); }
+.folder-menu > div {
+  position: absolute; z-index: 15; top: 100%; left: 0; width: max-content; max-width: 100%; max-height: calc(5lh + 26px);
+  overflow: auto; overflow-wrap: anywhere; margin-top: 4px; padding: 12px; background: var(--rail);
+  border: var(--line); border-radius: var(--tblr-border-radius);
+}
 .history-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .history-overview > .panel:first-child { display: flex; flex-direction: column; }
 .history-restore { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: auto; padding-top: 16px; }
@@ -549,6 +556,7 @@ label.option { margin: 0; }
 #history-table .tabulator-header .tabulator-col:first-child .tabulator-col-content { padding: 7px 0; text-align: center; }
 #history-table .path-end { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; }
 #history-table .text-danger .tabulator-cell { color: var(--error); }
+.tabulator-tooltip { background: var(--rail); color: var(--tblr-body-color); border: var(--line); }
 .tag-difference { color: var(--warning); font-weight: 600; }
 
 .settings-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }

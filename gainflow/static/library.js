@@ -336,10 +336,10 @@ function showFeedback(job, view = "library") {
     if (job.verified != null) parts.push(job.verified + " verified");
     else parts.push(job.measured + " measured", job.reused + " reused");
     for (const key of ["skipped", "deferred", "excluded", "error", "unchanged"]) {
-      if (job[key]) parts.push(job[key] + " " + key);
+      if (job[key]) parts.push(job[key] + " " + (key === "deferred" ? "album gain skipped" : key));
     }
     if (job.analysis_skipped) parts.push(job.analysis_skipped + " analysis skips");
-    if (job.analysis_deferred) parts.push(job.analysis_deferred + " analysis deferrals");
+    if (job.analysis_deferred) parts.push(job.analysis_deferred + " album gain skipped in analysis");
     if (job.state === "failed" || job.state === "interrupted" || job.total === 0) parts.push(job.activity);
     if (job.state === "cancelled") parts.push("Completed changes retained");
   }
@@ -390,10 +390,10 @@ function initWorkspace() {
   };
   byId("apply-saved").onclick = () => tagAction("Apply", scopeTracks());
   document.addEventListener("click", event => {
-    for (const menu of document.querySelectorAll("#columns, .hint")) if (!menu.contains(event.target)) menu.open = false;
+    for (const menu of document.querySelectorAll("#columns, .hint, .folder-menu")) if (!menu.contains(event.target)) menu.open = false;
   });
   document.addEventListener("keydown", event => {
-    if (event.key === "Escape") for (const menu of document.querySelectorAll("#columns, .hint")) menu.open = false;
+    if (event.key === "Escape") for (const menu of document.querySelectorAll("#columns, .hint, .folder-menu")) menu.open = false;
   });
 }
 
@@ -543,7 +543,7 @@ function renderHealth(data) {
     ["Skipped", c.skipped || 0, "missing"], ["Errors", c.error || 0, "risk"]
   ];
   if (previewHealth) items.push(["Tag changes", h.changes ?? (h.missing + h.outdated)],
-    ["Excluded", h.excluded], ["Album deferred", h.deferred]);
+    ["Excluded", h.excluded], ["Album gain skipped", h.deferred]);
   // Zero is not a warning: keep the status colour for real counts only.
   const groups = metrics(items.map(([name, value, style]) => [name, value, value ? style : ""]));
   const filters = {Skipped: "All skipped", Errors: "Error"};
@@ -626,7 +626,7 @@ function updatePreviewSummary() {
   }
   previewHealth = h;
   byId("preview-status").textContent = [summary, risk + " tracks at risk", albumRisk + " albums at risk", limited + " limited",
-    excluded + " excluded", deferred + " album deferred", (h.missing + h.outdated) + " tracks need changes",
+    excluded + " excluded", deferred + " album gain skipped", (h.missing + h.outdated) + " tracks need changes",
     needed + " need a scan", "≈ estimates only"].join(" · ");
 }
 
@@ -636,7 +636,7 @@ function proposed(p) {
     field.replace("replaygain_", "").replace("_", " ") + " " + tag.value + " · " +
     (tag.change === "absent" ? "add" : tag.change));
   if (p.selected && p.needs_scan) lines.push("Scan for exact values");
-  return [...lines, ...p.reasons].join("\n") || "No proposal";
+  return [...lines, ...p.reasons.map(plainReason)].join("\n") || "No proposal";
 }
 
 

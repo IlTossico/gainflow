@@ -44,6 +44,42 @@ def parse(output, names, album):
     return results
 
 
+def reported(err):
+    """First rsgain message, without colours, symbols and temporary paths."""
+    text = re.sub(r"\x1b\[[0-9;]*m", "", err.decode("utf8", "replace"))
+    lines = [re.sub(r"^\[.\]\s*", "", line.strip()) for line in text.splitlines()]
+    message = next((line for line in lines if line), "decoding error or warning")
+    return re.sub(r"/\S*/", "", message)[:200]
+
+
+EXPLAINED = {
+    "Audio decode failed": "Part of this file could not be decoded: it may be damaged or contain data that is not audio",
+    "Corrupt audio packet": "This file contains damaged audio data",
+    "Incomplete audio stream": "The audio ends early or its declared length is wrong: the file may be incomplete",
+}
+
+
+def explain(path, message):
+    """Say what the user can check, keeping the rsgain message at the end."""
+    message = message.removeprefix("rsgain: ")
+    if message not in EXPLAINED:
+        return message
+    text = EXPLAINED[message]
+    if message == "Audio decode failed" and Path(path).suffix.lower() in (".mp2", ".mp3"):
+        try:
+            with open_track(path) as f:
+                f.seek(max(0, os.fstat(f.fileno()).st_size - 160))
+                end = f.read()
+        except (OSError, ValueError):
+            end = b""
+        # The decoder reads these trailing tags as audio.
+        extra = ("an APE tag" if end[-32:-24] == b"APETAGEX" else
+                 "a Lyrics3 tag" if b"LYRICS200" in (end[-9:], end[-137:-128]) else None)
+        if extra:
+            text = f"This file has {extra} after the audio, which cannot be read. The music itself may be fine"
+    return f"{text} (rsgain: {message})"
+
+
 def scan(paths, files, names, album, stop, target, clipping):
     args = COMMAND + ["-l", str(target), "-c", clipping] + (["-a"] if album else []) + ["--", *paths]
     with subprocess.Popen(args, pass_fds=[f.fileno() for f in files],
@@ -65,7 +101,7 @@ def scan(paths, files, names, album, stop, target, clipping):
                 proc.kill()
                 proc.communicate()
     if proc.returncode or err.strip():
-        raise ValueError("rsgain reported a decoding error or warning")
+        raise ValueError(f"rsgain: {reported(err)}")
     return parse(out, names, album)
 
 
@@ -127,6 +163,6 @@ def analyze(group, album, stop, profile):
                     row["deferred"] = "Album analysis failed"
                     yield from analyze([row], False, stop, profile)
             return
-        group[0].update(state="error", reason=str(exc) if isinstance(exc, ValueError)
+        group[0].update(state="error", reason=explain(group[0]["path"], str(exc)) if isinstance(exc, ValueError)
                         else "File or engine unavailable")
     yield group

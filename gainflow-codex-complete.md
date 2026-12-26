@@ -873,6 +873,14 @@ Temporary script requested by the owner (removed), working tree code through the
 - **Frontend:** `node --check`, assets and element ids only.
 - **Limits:** no browser test; a kill was simulated, not a power loss; no real network share or library (issue #3). Files without enough tag padding, or WAV and AIFF without an ID3 chunk, are refused by design and were not tested in this run.
 
+### Clearer analysis messages (2026-12-26, not committed, owner visual review pending)
+
+- Owner feedback from the Unraid test (716 tracks): scrolling, percentage and time left are fine. Errors gave no cause, "deferred" was unclear and could not be filtered, History tooltips were unreadable in the dark theme.
+- Errors explain the likely cause and end with the rsgain message (`analysis.explain`); for MP3 and MP2 a trailing APE or Lyrics3 tag is named; older results change only when scanned again. "Deferred" is now "Album gain skipped" with a plain reason (display only, stored values unchanged; Dashboard preview label included). Library has an "Album gain skipped" status filter. Tooltips follow the theme.
+- Finding, open: an MP3 with extra data after the audio (an APEv2 tag without ID3v1, Lyrics3, plain text) is rejected with "Audio decode failed" by the strict check in `rsgain-read.patch`, although its audio is intact. Reproduced on synthetic files. Not yet confirmed as the cause of the owner's 16 errors.
+- History, Settings used: the library ID is removed and several folders open in a menu (owner request).
+- Checks: `node --check`; synthetic scan with a valid file, trailing APE and Lyrics3 tags, damaged MP3 and cut FLAC. No browser test.
+
 ## 16. Handoff and completion
 
 **Checkpoint procedure** (automatic, no user request):
