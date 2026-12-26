@@ -10,7 +10,7 @@ Self-hosted web interface for [rsgain](https://github.com/complexlogic/rsgain). 
 > The sign-in page is basic protection for your local network. Use Gainflow only on a trusted network and never expose it to the internet. Back up your music before writing tags.
 
 
-![Dashboard](docs/images/dashboard.png)
+![Gainflow pages: Dashboard, Library, Profiles, Automations, History and Settings](docs/images/tour.gif)
 
 ## Features
 
@@ -125,6 +125,7 @@ Some files or layouts may be skipped for safety. Check the job results.
 ## Possible future features
 
 - Audio processing and normalization with FFmpeg
+- Lower RAM use of the running container, especially after large scans
 - Manual gain for single tracks, remembered so that later scans and automations keep it
 
 ## Disclaimer
@@ -135,4 +136,6 @@ Gainflow is a tool for managing files you already have. It provides no music, do
 
 [GPL-3.0-only](LICENSE). Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Personal project, provided as is, without warranty, support or promised updates. Use at your own risk: to the extent permitted by law, no liability is accepted for data loss, corrupted audio or metadata, or downtime.
+Personal project, created with the assistance of AI. I do not plan to update it, except in case of particular problems.
+
+It is provided as is, without warranty, support or promised updates. Use at your own risk: to the extent permitted by law, no liability is accepted for data loss, corrupted audio or metadata, or downtime.

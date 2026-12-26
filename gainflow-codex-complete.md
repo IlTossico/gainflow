@@ -887,6 +887,23 @@ Temporary script requested by the owner (removed), working tree code through the
 - Owner request: checking or clearing tracks moved the table, because "Tag preview" and the "tracks selected" row appeared and disappeared. Both now keep their space while hidden (`app.css` only). No browser test.
 - Owner request: "Reset columns" beside "Clear filter" restores the original visible columns and automatic widths and forgets the saved ones; sorting, filters and checked tracks are unchanged. Disabled when nothing differs. No browser test.
 
+### History: larger folder menu (2026-12-26, not committed, owner visual review pending)
+
+- Owner request: the folder menu in Settings used is wider (34rem) and much taller (70% of the window). CSS only, no browser test.
+
+### README: project note and contact (2026-12-26, not committed)
+
+- Owner request: the closing note now says the app was created with AI assistance, that no updates are planned except for particular problems, and gave a contact address, later removed from the README.
+
+### README screenshots (2026-12-26, not committed)
+
+- `docs/images/library.png` replaced with the owner's screenshot of the real library (owner accepts that folder and track names are public), browser bar cropped: 1920x916.
+- `docs/images/tour.gif` built from six frames of the owner's recording (Dashboard, Library, Profiles, Automations, History, Settings; 2.5 s each, 1280x628, 410 KB), browser bar cropped, using only Windows libraries. Owner request: it replaces the Dashboard image at the top of the README (`dashboard.png` was deleted). The 77 MB original must not be committed.
+
+### Future feature: lower RAM use (2026-12-26)
+
+- Owner request: added to README "Possible future features" and tracked in a GitHub issue. Not started.
+
 ## 16. Handoff and completion
 
 **Checkpoint procedure** (automatic, no user request):

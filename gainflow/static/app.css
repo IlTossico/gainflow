@@ -540,7 +540,7 @@ label.option { margin: 0; }
 .folder-menu { position: relative; }
 .folder-menu summary { width: max-content; cursor: pointer; color: var(--accent); }
 .folder-menu > div {
-  position: absolute; z-index: 15; top: 100%; left: 0; width: max-content; max-width: 100%; max-height: calc(5lh + 26px);
+  position: absolute; z-index: 15; top: 100%; right: 0; width: min(34rem, 80vw); max-height: 70vh;
   overflow: auto; overflow-wrap: anywhere; margin-top: 4px; padding: 12px; background: var(--rail);
   border: var(--line); border-radius: var(--tblr-border-radius);
 }
